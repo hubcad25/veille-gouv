@@ -3,6 +3,9 @@
 # Usage: scripts/seao_load.sh hebdo_AAAAMMJJ_AAAAMMJJ.json
 set -euo pipefail
 
+# Least-privilege service account (sql/04_loader_role.sql); override for other setups
+export SNOWFLAKE_DEFAULT_CONNECTION_NAME="${SNOWFLAKE_DEFAULT_CONNECTION_NAME:-veille_gouv_loader}"
+
 src="$1"
 name="$(basename "$src" .json)"
 stage_path="seao/$(date +%F)/$name.ndjson"
