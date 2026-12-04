@@ -81,6 +81,19 @@ Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à j
 
 **Constaté au chargement de l'historique (2026-12-04)** : le `id` d'un release n'est **pas** une version unique. Une même paire (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur les 59 premiers fichiers). Données Québec republie parfois un fichier corrigé **sous le même nom** (22 noms sur 319, p. ex. `hebdo_20220606_20220612` : 2 ressources, 6,6 Mo puis 9,4 Mo) : on ne garde que la plus récente (`last_modified`). Pour le dernier état : trier par `date` du release puis par fichier le plus récent, pas par `id`.
 
+**Changement de format du 2024-06-10** (`hebdo_20240610_20240616`, constaté par l'empreinte de schéma) : plusieurs champs changent de nom, à fusionner en staging.
+
+| Avant (2021 → 2024-06-09) | Après (2024-06-10 →) |
+|---|---|
+| `parties[].details.NEQ` | `parties[].details.neq` |
+| `parties[].details.Municipal` | `parties[].details.municipal` |
+| `awards[].value.totalamount` | `awards[].value.totalAmount` |
+| `tender.tenderPeriod.durationInDays` | `tender.tenderPeriod.durationInDay` |
+| `contracts[].implementation.transactions[]` | retiré |
+| — | ajoutés : `contracts[].amendments[]`, `relatedProcesses[]`, `tender.lots[].contractPeriod`, `tender.procurementMethodRationale` |
+
+Ex. : `COALESCE(details:neq, details:NEQ)`. Sans ça, le NEQ de tous les contrats d'avant juin 2024 serait vide.
+
 **Modélisation retenue pour l'étape 2** (même logique qu'OCDS : *releases* → *compiled release*) :
 - Vrai doublon = même `ocid`, même `id` **et** même contenu (`HASH(data)`) : on n'en garde qu'un.
 - `stg_seao__versions` : une ligne par version distincte (`ocid`, `id`, `HASH(data)`), avec le premier fichier où elle apparaît. Sert à montrer les changements (ex. montant corrigé de 26 100 $ à 22 600 $, `ocds-ec9k95-1582757`, hebdo du 2022-05-30).
