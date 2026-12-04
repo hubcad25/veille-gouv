@@ -43,11 +43,14 @@ nodes <- tribble(
   "health",   14.0, 9.4,  3.4, 1.0,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
   "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "qui, quoi, combien,\ngré à gré oui/non",      "white",   "#334155", TRUE,
   "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, RENA, lobby", "white", "#334155", TRUE,
+  "app",      21.9, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n(temporaire)",             "white",   "#334155", FALSE,
   "site",     21.4, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
 )
 
 # Edges -----------------------------------------------------------------------
-# Data flows in the arrow direction. `path` lists the points; helpers below give box sides:
+# Data flows in the arrow direction. `from`/`to` are node ids: an edge is dashed (planned) as soon as
+# one end is planned, so line style always means built vs planned and nothing else.
+# `path` lists the points; helpers below give box sides:
 # R(id, dy) right side, L(id, dy) left side, T(id, dx) top, B(id, dx) bottom.
 n <- function(id) nodes[nodes$id == id, ]
 R <- function(id, dy = 0) with(n(id), c(x + w / 2, y + dy))
@@ -58,29 +61,32 @@ B <- function(id, dx = 0) with(n(id), c(x + dx, y + h / 2))
 elbow <- function(a, b, ex) list(a, c(ex, a[2]), c(ex, b[2]), b)
 
 edges <- list(
-  list(path = list(R("hebdo"), L("sync"))),
-  list(path = elbow(R("sync", -0.25), L("stage"), 7.2), label = "PUT", lx = 7.2, ly = 2.4),
-  list(path = list(B("stage"), T("weekly")), label = "COPY INTO", lx = 9.6, ly = 3.15),
-  list(path = elbow(R("sync", 0.25), L("log"), 7.2), label = "1 ligne / fichier\n(même transaction)", lx = 7.2, ly = 5.0, lty = "dashed"),
-  list(path = elbow(R("weekly", -0.25), L("versions"), 11.8), label = "copies\nidentiques\nretirées", lx = 11.8, ly = 3.0),
-  list(path = elbow(R("weekly", 0.25), L("fourn"), 11.8)),
-  list(path = list(B("versions"), T("contrats")), label = "plus récente / ocid", lx = 14.0, ly = 3.15),
-  list(path = elbow(R("contrats"), L("fct"), 16.1)),
-  list(path = elbow(R("fourn"), L("dim", -0.2), 16.1), label = "NEQ", lx = 16.1, ly = 5.75),
-  list(path = elbow(R("autres"), L("dim", 0.25), 16.25), label = "NEQ", lx = 16.25, ly = 6.6, col = "#94a3b8"),
-  list(path = elbow(R("fct"), L("site", -0.25), 19.85)),
-  list(path = elbow(R("dim"), L("site", 0.25), 19.85)),
-  list(path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),
-  list(path = list(B("log", -0.6), c(9.0, 8.85), R("checks", -0.25)), label = "lu par", lx = 7.9, ly = 8.85, lty = "dotted"),
-  list(path = list(L("health", 0.2), R("checks", 0.5)), label = "seuils (cadence)", lx = 9.0, ly = 9.6),
-  list(path = list(L("checks"), R("issue")), label = "si échec", lx = 3.4, ly = 8.8, col = "#dc2626"),
-  list(path = list(R("health"), c(21.4, 9.4), B("site")), lty = "dashed")
+  list(from = "hebdo",    to = "sync",     path = list(R("hebdo"), L("sync"))),
+  list(from = "sync",     to = "stage",    path = elbow(R("sync", -0.25), L("stage"), 7.2), label = "PUT", lx = 7.2, ly = 2.4),
+  list(from = "stage",    to = "weekly",   path = list(B("stage"), T("weekly")), label = "COPY INTO", lx = 9.6, ly = 3.15),
+  list(from = "sync",     to = "log",      path = elbow(R("sync", 0.25), L("log"), 7.2), label = "1 ligne / fichier\n(même transaction)", lx = 7.2, ly = 5.0),
+  list(from = "weekly",   to = "versions", path = elbow(R("weekly", -0.25), L("versions"), 11.8), label = "copies\nidentiques\nretirées", lx = 11.8, ly = 3.0),
+  list(from = "weekly",   to = "fourn",    path = elbow(R("weekly", 0.25), L("fourn"), 11.8)),
+  list(from = "versions", to = "contrats", path = list(B("versions"), T("contrats")), label = "plus récente / ocid", lx = 14.0, ly = 3.15),
+  list(from = "contrats", to = "fct",      path = elbow(R("contrats"), L("fct"), 16.1)),
+  list(from = "fourn",    to = "dim",      path = elbow(R("fourn"), L("dim", -0.2), 16.1), label = "NEQ", lx = 16.1, ly = 5.75),
+  list(from = "autres",   to = "dim",      path = elbow(R("autres"), L("dim", 0.25), 16.25), label = "NEQ", lx = 16.25, ly = 6.6, col = "#94a3b8"),
+  list(from = "fct",      to = "site",     path = elbow(R("fct"), L("site", -0.25), 19.85)),
+  list(from = "dim",      to = "site",     path = elbow(R("dim"), L("site", 0.25), 19.85)),
+  list(from = "log",      to = "health",   path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),
+  list(from = "log",      to = "checks",   path = list(B("log", -0.6), c(9.0, 8.85), R("checks", -0.25)), label = "lu par", lx = 7.9, ly = 8.85),
+  list(from = "health",   to = "checks",   path = list(L("health", 0.2), R("checks", 0.5)), label = "seuils (cadence)", lx = 9.0, ly = 9.6),
+  list(from = "checks",   to = "issue",    path = list(L("checks"), R("issue")), label = "si échec", lx = 3.4, ly = 8.8, col = "#dc2626"),
+  list(from = "health",   to = "site",     path = list(R("health", -0.3), c(20.4, 9.1), B("site", -1.0))),
+  list(from = "health",   to = "app",      path = list(R("health", 0.2), c(21.4, 9.6), B("app", -0.5))),
+  list(from = "log",      to = "app",      path = list(B("log"), c(9.6, 10.25), c(22.4, 10.25), B("app", 0.5)), label = "historique", lx = 16.5, ly = 10.25)
 )
 
 # Drawing ---------------------------------------------------------------------
 edge_df <- imap_dfr(edges, function(e, i) {
   pts <- do.call(rbind, e$path)
-  tibble(edge = i, x = pts[, 1], y = pts[, 2], lty = e$lty %||% "solid", col = e$col %||% "#475569")
+  planned <- any(nodes$planned[nodes$id %in% c(e$from, e$to)])
+  tibble(edge = i, x = pts[, 1], y = pts[, 2], lty = if (planned) "dashed" else "solid", col = e$col %||% "#475569")
 })
 label_df <- map_dfr(edges, function(e) {
   if (is.null(e$label)) return(NULL)
@@ -108,8 +114,8 @@ p <- ggplot() +
              colour = label_df$col, fill = "white", label.size = 0, label.padding = unit(1.2, "pt")) +
   scale_linetype_identity() +
   scale_y_reverse() +
-  coord_fixed(expand = FALSE, xlim = c(0, 22.9), ylim = c(10.7, -0.45)) +
+  coord_fixed(expand = FALSE, xlim = c(0, 23.2), ylim = c(10.7, -0.45)) +
   theme_void() +
   theme(plot.background = element_rect(fill = "white", colour = NA))
 
-ggsave(file.path(out_dir, "seao.png"), p, width = 16.6, height = 8.05, units = "in", dpi = 140, device = ragg::agg_png)
+ggsave(file.path(out_dir, "seao.png"), p, width = 16.8, height = 8.05, units = "in", dpi = 140, device = ragg::agg_png)

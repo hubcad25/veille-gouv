@@ -31,7 +31,9 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 - **Source = `<flux>.R`**, jamais une image retouchée à la main. Le `.png` est généré et commité (GitHub l'affiche).
 - **Un schéma par flux** (une source ou un pipeline), plus une vue d'ensemble quand il y en aura plusieurs.
 - **Mis à jour dans le même commit** que le changement de pipeline ou de table (définition de terminé, `docs/decisions.md`).
-- **Trait plein = construit, pointillé = prévu.**
+- **Le schéma montre exactement ce qui existe et ce qui est prévu.** Tout ce qui est construit (table, script, vue, tableau de bord) y figure, avec ses flux réels.
+- **Trait plein = construit, pointillé = prévu**, et rien d'autre : le style ne sert pas à nuancer. Pour une boîte ou un cadre, la colonne `planned` le décide ; pour une flèche, il est calculé (pointillé dès qu'un des deux bouts est prévu), donc on ne le règle jamais à la main.
+- **Vérifier l'image** après chaque rendu : rien ne se chevauche, chaque flèche a sa pointe.
 - **Une flèche suit les données** (de là où elles sont vers là où elles vont), pas « qui appelle qui ». Les étiquettes se lisent dans le sens de la flèche (« lu par », « COPY INTO »).
 - Le détail des modèles dbt n'est pas dessiné ici : `dbt docs generate` produit le lignage automatiquement.
 
