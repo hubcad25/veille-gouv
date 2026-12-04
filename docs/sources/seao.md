@@ -1,0 +1,173 @@
+# SEAO — Système électronique d'appel d'offres du Québec
+
+Statut : **recherche terminée, recommandation : abandonner le scraper Playwright existant au profit des données ouvertes officielles.**
+
+## 0. Résumé exécutif
+
+Le SEAO publie depuis juin 2013 (couvrant les données depuis 2009) un jeu de **données ouvertes officiel** sur donnees.quebec.ca, sous licence **CC-BY 4.0**, mis à jour **chaque semaine** (fichiers `hebdo_*`) et chaque mois (`mensuel_*`), au format **JSON inspiré d'Open Contracting Data Standard (OCDS)**. Ce fichier contient à la fois les avis d'appel d'offres en cours, les adjudications et les contrats conclus, **avec le NEQ du fournisseur présent dans 91 % des cas** sur l'échantillon réel testé (6-12 oct. 2026, 3 862 parties-fournisseurs). C'est très largement suffisant pour la résolution d'entités par NEQ prévue dans `veille-gouv`.
+
+Le scraper Playwright existant (`../veille-seao`) ne collecte que les avis **publiés/ouverts** (page `/toutes-categories`, `statIds=6`), télécharge des PDF non structurés et ne capture **aucun NEQ, aucun fournisseur, aucun montant de contrat** — il ne couvre donc pas du tout le cas d'usage « contrats octroyés » central à la valeur de veille-gouv. Les données ouvertes couvrent un périmètre strictement supérieur, pour un coût d'ingestion bien moindre (téléchargement HTTP + parsing JSON vs. navigateur headless + anti-bot).
+
+## 1. Modes d'accès
+
+| Mode | Détail | Vérifié |
+|---|---|---|
+| **Données ouvertes (recommandé)** | Jeu de données « Système électronique d'appel d'offres (SEAO) » sur [donneesquebec.ca](https://www.donneesquebec.ca/recherche/dataset/systeme-electronique-dappel-doffres-seao), téléchargement direct de fichiers JSON/XML (pas d'authentification), API CKAN (`/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao`) pour lister les ressources programmatiquement | Oui — téléchargé et parsé |
+| **Scraping du site seao.gouv.qc.ca** | Scraper Playwright existant dans `../veille-seao` ; site 100 % rendu en JS, nécessite un navigateur headless | Oui — lu le code, non modifié |
+| **API officielle** | Aucune API REST publique documentée pour consulter les avis/contrats individuellement (hors CKAN pour les métadonnées du jeu de données) | Vérifié par absence — rien trouvé en recherche web |
+| **Téléchargement massif historique** | Fichiers annuels ZIP (XML) 2009-2024, fichiers mensuels/hebdomadaires JSON depuis mars 2021 | Oui — liste des 436 ressources récupérée via CKAN |
+
+- **Fréquence de mise à jour** : hebdomadaire pour le format JSON courant (`hebdo_AAAAMMJJ_AAAAMMJJ.json`, p. ex. `hebdo_20260928_20261004.json` publié le 2026-10-05, soit **1 jour après la fin de la période couverte**) ; mensuelle en complément (`mensuel_*`). — Vérifié (liste des ressources CKAN, triées par date de création).
+- **Historique disponible** : XML — contrats conclus depuis 2009 ; fichiers annuels jusqu'à « Mai 2024 » (dernière ressource XML vue), puis **le format XML semble abandonné au profit du JSON**. JSON — depuis mars 2021 (`mensuel_20210301_20210331.json`), jusqu'à aujourd'hui, en continu. — Vérifié.
+- **Licence** : Creative Commons Attribution 4.0 (CC-BY), confirmée dans le payload JSON lui-même (`license: https://www.donneesquebec.ca/fr/licence/#cc-by`) et dans les métadonnées CKAN (`license_title: Attribution (CC-BY 4.0)`). Réutilisation commerciale permise avec attribution. — Vérifié.
+- **Conditions d'utilisation** : FAQ officielle précise que les données appartiennent aux organismes publics qui les ont saisies ; le SCT (Secrétariat du Conseil du trésor) les diffuse. Anomalies à signaler à `donnees@sct.gouv.qc.ca`. — Vérifié (FAQ PDF téléchargée et lue).
+- **robots.txt** : `seao.gouv.qc.ca/robots.txt` n'interdit rien (`Disallow:` vide) ; `donneesquebec.ca/robots.txt` interdit certains chemins de recherche paramétrés et impose `Crawl-Delay: 10`, mais pas les téléchargements de ressources (`/recherche/dataset/*/resource/*/download/*`). — Vérifié par requête directe.
+- **Limites de débit** : aucune limite documentée pour le téléchargement des fichiers ouverts ; le site seao.gouv.qc.ca lui-même n'a pas de limite affichée mais est fortement rendu en JS (nécessite Playwright, coûteux en requêtes/compute).
+
+## 2. Schéma détaillé
+
+### 2.1 Format JSON (courant, OCDS-like) — recommandé
+
+Structure : un objet `releases[]`, chaque élément étant un **« release »** OCDS représentant un événement (nouvel avis, mise à jour, adjudication, contrat, annulation...).
+
+Champs observés sur l'échantillon réel (`hebdo_20260928_20261004.json`) :
+
+| Champ | Type / exemple réel | Description |
+|---|---|---|
+| `ocid` | `ocds-ec9k95-1822825` | Identifiant de cas (regroupe tous les releases d'un même avis/contrat) |
+| `id` | `20260930214050` | Identifiant du release (timestamp-like) |
+| `date` | `2026-09-30T17:40:49-04:00` | Date de l'événement |
+| `tag` | `["contract"]`, `["tender"]`, `["tenderUpdate"]`, `["awardUpdate"]`, `["contractUpdate"]`, `["contractTermination"]`, `["tenderCancellation"]` | Type d'événement — voir distribution ci-dessous |
+| `parties[]` | — | Organismes/entreprises impliqués, avec `roles: ["buyer"]` ou `["supplier"]` |
+| `parties[].name` | `"FIDEMA GROUPE CONSEILS INC."` | Nom (fournisseur ou acheteur) |
+| `parties[].id` | `"FO-1142493551"` (fournisseur), `"OP-36393"` (organisme public) | ID interne SEAO — préfixe `FO-` = fournisseur, `OP-` = organisme public |
+| `parties[].address` | rue, ville, région, code postal, pays | Adresse complète |
+| `parties[].details.neq` | `"1142493551"` | **NEQ du fournisseur — clé de liaison REQ** |
+| `parties[].details.municipal` | `"0"`/`"1"` | Indique un organisme municipal |
+| `buyer` | `{name, id}` | Raccourci vers le party acheteur |
+| `tender.id` | `"FID-2021-16"` | Numéro de référence de l'avis |
+| `tender.title` | texte | Titre de l'avis |
+| `tender.status` | `active`, `complete`, `cancelled` | Statut |
+| `tender.procuringEntity` | `{name, id}` | Organisme donneur d'ouvrage |
+| `tender.items[]` | code UNSPSC + description | Classification du bien/service |
+| `tender.procurementMethod` | `open`, `direct`, `selective` | Mode d'adjudication |
+| `tender.procurementMethodDetails` | `"Contrat de gré à gré"`, `"Avis d'appel d'offres"` | Détail |
+| `tender.procurementMethodRationale` | texte | Justification (gré à gré) |
+| `tender.tenderPeriod.{startDate,endDate,durationInDay}` | dates | Période de soumission |
+| `tender.numberOfTenderers` | entier | Nombre de soumissionnaires |
+| `tender.tenderers[]` | `{id, name}` | Liste des soumissionnaires (pas seulement l'adjudicataire) |
+| `tender.documents[].url` | `https://seao.gouv.qc.ca/avis-resultat-recherche/consulter?ItemId=...` | **Lien direct vers l'avis détaillé sur seao.gouv.qc.ca (même ItemId que le scraper Playwright)** |
+| `awards[]` | — | Adjudication(s) |
+| `awards[].value.{amount,currency}` | `1986.59`, `CAD` | Montant adjugé |
+| `awards[].suppliers[]` | `{id, name}` | Fournisseur(s) retenu(s) |
+| `contracts[]` | — | Contrat(s) |
+| `contracts[].value.{amount,currency}` | montant | Montant final du contrat |
+| `contracts[].dateSigned` | date | Date de signature |
+| `contracts[].status` | `active`, `terminated` | Statut |
+
+Distribution des `tag` sur l'échantillon réel (4 775 releases, semaine du 2026-09-28 au 2026-10-04) :
+
+| tag | count | signification |
+|---|---|---|
+| `tenderUpdate` | 2 963 | mise à jour d'un avis existant |
+| `contractUpdate` | 1 055 | mise à jour d'un contrat |
+| `contract` | 798 | nouveau contrat conclu |
+| `tender` | 268 | nouvel avis publié |
+| `awardUpdate` | 509 | mise à jour d'une adjudication |
+| `contractTermination` | 175 | résiliation de contrat |
+| `tenderCancellation` | 88 | annulation d'avis |
+
+Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à jour) — nécessite une logique de « dernier état connu » par `ocid`, comme tout flux OCDS.
+
+### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
+
+Trois types de fichiers par période (mensuel) :
+- `Avis_AAAAMMJJ_AAAAMMJJ.xml` — contrats conclus + info avis associée
+- `Depenses_AAAAMMJJ_AAAAMMJJ.xml` — dépenses supplémentaires associées à un contrat
+- `Contrats_AAAAMMJJ_AAAAMMJJ.xml` — information finale des contrats terminés
+- Variantes `*Revisions_*` pour les corrections a posteriori
+
+Champs clés section `<fournisseur>` : `NomOrganisation`, `Adresse1/2`, `Ville`, `Province`, `Pays`, `CodePostal`, **`Neq`** (« Numéro d'entreprise du Québec »), `Admissible` (0/1), `Conforme` (0/1), `Adjudicataire` (0/1), `MontantSoumis`, `MontantSoumisUnite` (code d'unité : $, $/année, $/km...), `MontantContrat`.
+
+Champs section `<avis>` : `NumeroSEAO`, `Numero`, `Organisme`, `Municipal` (0/1), adresse, `Titre`, `Type` (codes 3/9/10/14/16/17 — appel d'offres public, gré à gré, invitation, infrastructures transport, etc.), `Nature` (1-8 : approvisionnement, services, construction, concession, vente...), `Precision`, `DatePublication`, `DateFermeture`, `DateSaisieOuverture`, `DateSaisieAdjudication`, `DateAdjudication`, `RegionLivraison` (liste de codes régions administratives QC), `UNSPSCPrincipale`, `Disposition` (code justifiant gré à gré/invitation, annexe C de la spec).
+
+Source : spécification officielle « Format XML pour les données ouvertes du SEAO », SCT, mise à jour 2021-03-05 (téléchargée et lue intégralement).
+
+### 2.3 Entités / relations (vision unifiée pour veille-gouv)
+
+```
+Organisme public (buyer / procuringEntity)
+  — id interne "OP-xxxxx", nom, adresse, indicateur municipal
+Avis (tender)
+  — id SEAO (numéro+référence), titre, catégorie UNSPSC, dates, mode d'adjudication
+  — 1 avis -> 1 organisme public (procuringEntity)
+  — 1 avis -> N soumissionnaires (tenderers)
+Adjudication (award)
+  — montant, date, 1..N fournisseurs retenus
+Contrat (contract)
+  — montant final, date signature, statut (actif/résilié), dépenses supplémentaires
+Fournisseur (party, role=supplier)
+  — id interne "FO-xxxxx", nom, adresse, NEQ (clé de liaison REQ)
+```
+
+Le lien structurant pour veille-gouv est `parties[].details.neq` (fournisseurs) → **NEQ**, directement comparable aux NEQ du Registraire des entreprises du Québec (REQ) et, potentiellement, aux entités identifiées dans Carrefour Lobby Québec (si ce registre expose aussi un NEQ ou un nom d'entreprise fuzzy-matchable) et aux donateurs d'Élections Québec (via raison sociale, moins fiable sans NEQ).
+
+## 3. Identifiants utilisables pour la liaison
+
+| Identifiant | Présence | Couverture mesurée (échantillon réel) | Fiabilité pour liaison |
+|---|---|---|---|
+| **NEQ fournisseur** (`parties[].details.neq`) | Format JSON uniquement | **3 514 / 3 862 parties-fournisseurs = 91,0 %** sur la semaine du 2026-09-28 au 2026-10-04 (4 775 releases) | Excellente — identifiant déterministe, format numérique 10 chiffres, directement comparable au NEQ du REQ |
+| Nom du fournisseur (`parties[].name`) | Toujours présent | 100 % | Bonne en repli (fuzzy matching), mais variantes de casse/ponctuation observées (ex. `"VILLE DE WESTMOUNT"` vs `"Ville de Forestville."`) |
+| ID interne SEAO fournisseur (`FO-xxxxx`) | Toujours présent | 100 % | Utile pour dédupliquer *au sein* de SEAO seulement (stable dans le temps pour un même fournisseur), mais inutile pour lier à d'autres sources (pas un identifiant externe) |
+| Adresse fournisseur | Quasi toujours présente | ~100 % quand fournisseur québécois | Utile comme signal secondaire de désambiguïsation |
+| NEQ organisme public (buyer) | **Absent** — les organismes publics ont un id interne `OP-xxxxx`, pas de NEQ | n/a | Les organismes publics n'ont généralement pas de NEQ (ce sont des entités de droit public, pas des entreprises) ; liaison à faire par nom normalisé ou référentiel SCT des organismes |
+
+**Cas où le NEQ est absent (9 %)** — observé sur l'échantillon réel : personnes physiques (ex. `"Francis Bruneault"`, consultants individuels), fournisseurs hors Québec (ex. `"AVIDITY SCIENCE LLC"`, USA), autres organismes publics agissant comme fournisseurs entre eux (ex. `"SOCIETE DE TRANSPORT DE MONTREAL (STM)"`, `"VILLE DE WESTMOUNT"`), associations/OBNL, et quelques entreprises québécoises apparemment mal saisies par l'organisme acheteur (ex. `"BENTLEY SYSTEMS INC."` — gap de qualité de saisie, pas structurel).
+
+## 4. Volume et qualité
+
+| Mesure | Valeur | Source |
+|---|---|---|
+| Taille fichier hebdomadaire JSON | ~19 Mo (4 775 releases) pour 1 semaine | Téléchargé et mesuré (`hebdo_20260928_20261004.json`) |
+| Taille fichier mensuel JSON | ~68 Mo (`mensuel_20260901_20260930.json`, métadonnée CKAN `size`) | Vérifié via API CKAN |
+| Volume annuel estimé | Grossièrement ~800 Mo/an de JSON brut (12 × fichier mensuel), en sachant qu'une bonne part est de la répétition (mises à jour successives d'un même `ocid`) | Estimation, non un décompte exact de contrats/an |
+| Nombre de ressources publiées au total (jeu de données) | 436 (CKAN `package_show`) | Vérifié |
+| Encodage | UTF-8 (JSON standard) ; XML — UTF-8 selon métadonnées CKAN (`relidi_confic_utf8: oui`) | Vérifié pour JSON (parsé sans erreur) |
+| Doublons / révisions | Le flux est **append-only avec releases de mise à jour** (`tenderUpdate`, `contractUpdate`, `awardUpdate`) — un même avis/contrat (`ocid`) apparaît plusieurs fois dans le temps ; il faut matérialiser le « dernier état » par `ocid` pour obtenir une vue « contrats actuels » propre | Observé directement dans l'échantillon |
+| Champs vides | Très peu de champs vides sur les champs obligatoires (nom, montant, dates) ; le NEQ est le champ le plus souvent manquant (9 %), pour des raisons structurelles documentées ci-dessus, pas une erreur de collecte | Observé |
+
+## 5. Pièges identifiés
+
+- **Rupture de format** : le format XML (historique, depuis 2009) semble abandonné au profit du JSON/OCDS depuis ~2021-2024 (dernière ressource XML vue : « Mai 2024 »). Un pipeline d'ingestion long terme doit gérer **deux schémas différents** selon la période couverte (XML plat avant ~2021-2024, JSON OCDS avec releases/événements après).
+- **Flux d'événements, pas de table d'état** : le JSON est un flux de « releases » OCDS (append-only), pas une table de contrats à l'état courant — il faut reconstruire l'état courant par `ocid` (garder le dernier release pertinent par type), sinon on double-compte ou on rate des annulations/résiliations.
+- **NEQ absent pour ~9 % des fournisseurs**, pour des raisons variées (personnes physiques sans NEQ, fournisseurs hors Québec, organismes publics comme fournisseurs, saisie incomplète par l'organisme acheteur) — prévoir un repli vers fuzzy matching sur nom+adresse pour ces cas, avec score de confiance réduit.
+- **Le scraper Playwright existant ne couvre pas du tout les contrats octroyés** : il s'arrête à la liste des avis publiés/ouverts (`statIds=6`) et télécharge des PDF d'avis non structurés (devis, bordereaux) — ces PDF ne contiennent typiquement pas le nom de l'adjudicataire final puisqu'il n'est pas encore connu au moment de la publication de l'avis. Utiliser ce scraper pour la valeur « lien fournisseur ↔ contrat » serait une impasse.
+- **Montants** : séparateur décimal `.` (JSON = nombre natif, pas de souci) ; en XML, le séparateur décimal était explicitement documenté comme `.` également (attention si réutilisation de code pensé pour du CSV européen à virgule).
+- **Pas d'API temps réel** pour interroger un avis individuel par ID — seul le téléchargement des fichiers périodiques (hebdo/mensuel) est pris en charge pour les données ouvertes ; pour le détail humain-lisible d'un avis (documents d'appel d'offres, PDF), il faut retourner au site seao.gouv.qc.ca via l'URL `tender.documents[].url` (même `ItemId` que celui utilisé par le scraper Playwright — donc les deux sources sont liables entre elles si on veut un jour les PDF).
+
+## 6. Effort estimé et approche recommandée
+
+**Recommandation : ingérer directement les données ouvertes JSON (OCDS), abandonner le scraper Playwright pour la finalité « contrats octroyés + liaison fournisseur ».**
+
+Approche :
+1. Pipeline de téléchargement hebdomadaire des fichiers `hebdo_AAAAMMJJ_AAAAMMJJ.json` via l'API CKAN `package_show` (lister les ressources, filtrer les nouvelles depuis le dernier run) — **pas besoin de Playwright, HTTP simple**.
+2. Parsing JSON → table de releases brute (append-only, pour traçabilité/historique) + vue matérialisée « dernier état par `ocid` » pour les cas d'usage applicatifs.
+3. Extraction `parties[].details.neq` comme clé de liaison primaire vers REQ ; repli fuzzy (nom+adresse) avec score de confiance réduit pour les ~9 % sans NEQ.
+4. Rattrapage de l'historique : télécharger les fichiers mensuels JSON depuis mars 2021 (379 ressources, ~quelques Go au total) pour la profondeur historique moderne ; évaluer séparément si l'historique XML (2009-2021) vaut l'effort d'un parseur dédié (probablement oui pour une vue long terme, mais priorité secondaire).
+5. Le scraper Playwright (`../veille-seao`) peut être conservé séparément, hors scope de ce rapport de liaison, uniquement s'il existe un besoin produit de suivre les avis ouverts en temps quasi réel pour alerter un client avant l'adjudication (cas d'usage différent de la liaison d'entités) — mais même pour ce cas, le flux JSON hebdomadaire contient déjà les `tag: ["tender"]` récents avec un délai d'au plus quelques jours.
+
+**Effort estimé** : 2-4 jours pour un pipeline d'ingestion robuste (téléchargement incrémental, parsing OCDS, matérialisation par `ocid`, mapping NEQ) — nettement moins que maintenir/étendre le scraper Playwright, qui aurait de toute façon dû être complété par un scraping des pages d'adjudication/résultats pour obtenir les fournisseurs (fonctionnalité absente aujourd'hui).
+
+## 7. Sources citées
+
+- Jeu de données officiel : https://www.donneesquebec.ca/recherche/dataset/systeme-electronique-dappel-doffres-seao
+- FAQ données ouvertes SEAO (PDF, lu intégralement) : https://www.donneesquebec.ca/recherche/dataset/d23b2e02-085d-43e5-9e6e-e1d558ebfdd5/resource/e9589860-8f09-42f1-b5b4-fd3870ee4703/download/faqseao.pdf
+- Spécification format XML (PDF, lue intégralement) : https://pab.donneesquebec.ca/recherche/dataset/d23b2e02-085d-43e5-9e6e-e1d558ebfdd5/resource/af41596c-b07f-4664-82c8-577e1ef9a6f3/download/seao-specificationsxml-donneesouvertes-20210305.pdf
+- Licence CC-BY Québec : https://www.donneesquebec.ca/fr/licence/#cc-by
+- API CKAN du jeu de données : https://www.donneesquebec.ca/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao
+- Échantillon réel analysé : `hebdo_20260928_20261004.json` (téléchargé le 2026-10-06) : https://www.donneesquebec.ca/recherche/dataset/d23b2e02-085d-43e5-9e6e-e1d558ebfdd5/resource/048e71e2-e17d-46bc-b5a6-096b00aa9ca0/download/hebdo_20260928_20261004.json
+- robots.txt : https://seao.gouv.qc.ca/robots.txt, https://www.donneesquebec.ca/robots.txt
+
+## 8. Échantillon fourni
+
+`data/samples/seao/hebdo_sample_20260928_20261004.json` — extrait des 80 premiers releases du fichier hebdomadaire réel du 2026-09-28 au 2026-10-04 (272 Ko), conservant la structure OCDS complète (avis, adjudications, contrats, fournisseurs avec NEQ). Les constats de couverture du NEQ (section 3) sont basés sur l'analyse du fichier complet (4 775 releases, 19 Mo), pas seulement cet extrait.

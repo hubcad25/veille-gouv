@@ -1,0 +1,14 @@
+# Exploration
+
+## Exploration du 2026-11-27
+- SEAO, 5 semaines (19 oct. au 22 nov. 2026) : 4 165 contrats, 1,58 G$. Gros contrats de gré à gré, souvent à des sociétés à numéro.
+- Premier lien trouvé : 9214-2025 Québec inc. (Clic Santé) reçoit 49 M$ + 11 M$ de gré à gré de Santé Québec (« un seul contractant possible ») et a un mandat de lobbying actif (2026-05-01 au 2026-12-31) pour s'interconnecter aux plateformes du réseau public.
+- Lobbying fédéral × SEAO : 148 contrats sur 4 165 (102 M$), surtout des multinationales.
+- Croisement des 39 plus gros fournisseurs SEAO avec Carrefour Lobby (recherche manuelle par le formulaire) : 16 sur 39 (41 %) ont un mandat, dont 12 actifs ; surtout santé et TI. Liens notables : Solutions Petal (lobbying pour un contrat RVSQ ; 5,5 M$ au SEAO), Mines Seleine/Sel Windsor et Microsoft (mandats visant des contrats « hors appel d'offres public »), Dell (« suivi de contrats gouvernementaux »). Aucun communiqué gouvernemental ne nomme ces entreprises ; seulement des échos thématiques (vision de souveraineté numérique, 2026-02-13). Le NEQ ne suffit pas : prévoir un repli par nom (Siemens Santé, Sel Windsor). Piste plus prometteuse que les communiqués : avis d'intention (gré à gré) au SEAO et Gazette officielle. Notes brutes : `docs/exploration_lobby_2026-11-27.md`.
+- Assemblée nationale × lobbying : les mandats citent souvent un projet de loi par numéro ou par titre (ex. : l'ACQ fait du lobbying sur le PL 62 sur les stratégies d'acquisition des organismes publics à partir du 2024-05-09, le jour de sa présentation ; Groupe Mach sur le PL 61, Mobilité Infra Québec ; Shell sur le PL 16 ; Québecor sur un projet de loi sur les télécoms). Lien à construire : extraire les références (expression régulière sur « projet de loi n° X », puis LLM pour les titres) et les joindre aux étapes du projet de loi (présentation, consultations, adoption, sanction). Les PL 62 et 79 portent sur les marchés publics : pont direct vers le SEAO.
+- Script d'exploration : `scripts/clq_search.py` (ne fonctionne plus tant que la clé n'est pas à jour).
+
+## Existant (vérifié le 2026-11-27)
+- **The Public Ledger** (thepublicledger.ca) fait déjà le croisement : contrats SEAO + registre québécois des lobbyistes (mandats, firmes, lobbyistes, institutions visées) + dons + subventions, avec un graphe de liens et une mise à jour quotidienne, pour tout le Canada (en anglais). Ex. : la fiche 9214-2025 Québec inc. montre 113 M$ de contrats (129) et 7 mandats.
+- Ses limites observées : appariement par nom exact (la même entreprise apparaît en 5 fiches : « 9214-2025 Québec inc. », « (Trimoz Technologies) », etc.), pas de lien par NEQ, pas de correspondance entre l'objet du mandat et l'objet du contrat, pas de signal gré à gré ni d'avis d'intention, pas de vulgarisation québécoise en français.
+- Autres : IJF (bases séparées), Traçabilité Québec (SEAO seulement), WhoGoverns, OpenLobby, PolitiData (fédéral).

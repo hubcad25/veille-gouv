@@ -1,0 +1,11 @@
+# Données du Carrefour Lobby : pas publiées avant l'autorisation du Commissaire
+data/samples/lobby/
+# Noms de donateurs (particuliers)
+data/samples/elections-qc/
+# Courriel personnel
+docs/courriel_lobbyisme_*.md
+__pycache__/
+.env
+# Script d'extraction CLQ : non autorisé par les conditions pour l'instant
+scripts/clq_search.py
+AGENTS.md
