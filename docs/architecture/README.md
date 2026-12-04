@@ -1,23 +1,43 @@
 # Architecture
 
-Schémas techniques du projet, écrits en code (Graphviz) pour vivre dans git à côté de ce qu'ils décrivent.
+Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git à côté de ce qu'ils décrivent.
 
-| Flux | Schéma | Fiche (PDF) |
-|---|---|---|
-| SEAO | ![SEAO](seao.svg) | [seao.pdf](seao.pdf) |
+## SEAO
+
+![Flux SEAO](seao.png)
+
+| Objet | Schéma | 1 ligne = … | Fabriqué à partir de | Par / quand |
+|---|---|---|---|---|
+| `SEAO_FILES` | RAW | pas une table : un dossier de **fichiers** (`seao/<date>/hebdo_*.ndjson.gz`), gardés pour toujours | `hebdo_*.json` de Données Québec, 1 release par ligne | `scripts/seao_sync.py`, GitHub Actions lun. + mar. |
+| `SEAO_WEEKLY` | RAW | 1 release OCDS (JSON brut) + fichier d'origine + date de chargement | les fichiers de `SEAO_FILES` (`COPY INTO`) | `seao_sync.py` |
+| `INGESTION_LOG` | RAW | 1 chargement : statut, lignes, empreinte du schéma, date source | chaque exécution de `seao_sync.py` | `seao_sync.py`, même transaction que le `COPY` |
+| `stg_seao__versions` | STAGING | 1 version distincte (`ocid`, `id`, contenu) + 1er fichier où elle apparaît | `SEAO_WEEKLY`, copies identiques retirées | dbt, étape 2 |
+| `stg_seao__contrats` | STAGING | 1 dossier (`ocid`) dans son état actuel | `stg_seao__versions` : la plus récente par date, puis par fichier | dbt, étape 2 |
+| `stg_seao__fournisseurs` | STAGING | 1 fournisseur : nom, NEQ, adresse | `SEAO_WEEKLY` (`parties` au rôle `supplier`) | dbt, étape 2 |
+| `fct_contrat` | MARTS | 1 contrat : qui, quoi, combien, gré à gré oui/non | `stg_seao__contrats` | dbt, étape 2 |
+| `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + RENA + lobby | dbt, étapes 2–3 |
+| `SOURCE_HEALTH` | à décider | 1 source : dernier chargement, retard, volumes, changements de schéma | `INGESTION_LOG` (+ résultats dbt à l'étape 2) | vue SQL (1.9) |
+
+## Vocabulaire
+
+- **Stage** (Snowflake) : un dossier de fichiers, comme un disque ; on y dépose les JSON avant de les lire. D'où le nom `SEAO_FILES`.
+- **STAGING** (dbt) : un schéma de *tables* nettoyées. Même mot, aucun rapport.
+- **RAW** : la preuve, jamais modifiée ; si un modèle a un bogue, on recalcule tout à partir d'ici.
+- **STAGING** : une source à la fois, propre et typée. **MARTS** : ce que le site lit, sources reliées par NEQ.
 
 ## Règles
 
-- **Source = `.dot`**, jamais une image éditée à la main. Le `.svg` et le `.pdf` sont générés et commités (GitHub affiche le SVG).
-- **Un fichier par flux** (une source ou un pipeline), plus une vue d'ensemble quand il y en aura plusieurs.
-- **Mis à jour dans le même commit** que le changement de pipeline ou de table qu'il décrit (définition de terminé, voir `docs/decisions.md`).
+- **Source = `<flux>.R`**, jamais une image retouchée à la main. Le `.png` est généré et commité (GitHub l'affiche).
+- **Un schéma par flux** (une source ou un pipeline), plus une vue d'ensemble quand il y en aura plusieurs.
+- **Mis à jour dans le même commit** que le changement de pipeline ou de table (définition de terminé, `docs/decisions.md`).
 - **Trait plein = construit, pointillé = prévu.**
 - **Une flèche suit les données** (de là où elles sont vers là où elles vont), pas « qui appelle qui ». Les étiquettes se lisent dans le sens de la flèche (« lu par », « COPY INTO »).
-- Le détail des modèles dbt (étape 2) n'est pas dessiné ici : `dbt docs generate` produit le lignage automatiquement. Ici, on garde le niveau « d'où ça vient, où ça va ».
+- Le détail des modèles dbt n'est pas dessiné ici : `dbt docs generate` produit le lignage automatiquement.
 
-## Régénérer
+## Modifier un schéma
+
+Dans `seao.R`, seuls trois tableaux changent : `zones` (cadres), `nodes` (boîtes, position x/y) et `edges` (flèches, points de passage). Puis :
 
 ```bash
-cd docs/architecture
-dot -Tsvg seao.dot -o seao.svg && typst compile seao.typ seao.pdf
+Rscript docs/architecture/seao.R
 ```

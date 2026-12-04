@@ -32,4 +32,4 @@ La valeur est dans les **liens entre sources** : une même organisation suivie �
 - [`docs/decisions.md`](docs/decisions.md) : positionnement, décisions, questions ouvertes
 - [`docs/exploration.md`](docs/exploration.md) : premières explorations et projets existants
 - [`docs/sources/`](docs/sources/) : fiche détaillée par source
-- [`docs/architecture/`](docs/architecture/) : schémas des flux de données (Graphviz)
+- [`docs/architecture/`](docs/architecture/) : schémas des flux de données (R + ggplot2)

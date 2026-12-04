@@ -75,7 +75,7 @@ def check_reconcile(cur):
 
 
 def check_in_file_duplicates(cur, since):
-    # Only files loaded in this run: older quirks were already reported (e.g. hebdo_20220606_20220612)
+    # Only files loaded in this run: a past anomaly alerts once, not on every run
     cur.execute(
         """
         SELECT file_name, COUNT(*) FROM (

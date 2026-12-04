@@ -79,7 +79,7 @@ Distribution des `tag` sur l'échantillon réel (4 775 releases, semaine du 2026
 
 Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à jour) — nécessite une logique de « dernier état connu » par `ocid`, comme tout flux OCDS.
 
-**Constaté au chargement de l'historique (2026-12-04)** : le `id` d'un release n'est **pas** une version unique. Une même paire (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur les 59 premiers fichiers). Certains fichiers contiennent aussi des copies internes (`hebdo_20220606_20220612` : 1 723 releases en double identiques, 4 différentes). Pour le dernier état : trier par `date` du release puis par fichier le plus récent, pas par `id`.
+**Constaté au chargement de l'historique (2026-12-04)** : le `id` d'un release n'est **pas** une version unique. Une même paire (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur les 59 premiers fichiers). Données Québec republie parfois un fichier corrigé **sous le même nom** (22 noms sur 319, p. ex. `hebdo_20220606_20220612` : 2 ressources, 6,6 Mo puis 9,4 Mo) : on ne garde que la plus récente (`last_modified`). Pour le dernier état : trier par `date` du release puis par fichier le plus récent, pas par `id`.
 
 **Modélisation retenue pour l'étape 2** (même logique qu'OCDS : *releases* → *compiled release*) :
 - Vrai doublon = même `ocid`, même `id` **et** même contenu (`HASH(data)`) : on n'en garde qu'un.
