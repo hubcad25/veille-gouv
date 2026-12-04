@@ -1,0 +1,38 @@
+# 1.3 Weekly SEAO sync. SEAO publishes hebdo_* on Monday morning; Tuesday run is a safety net
+# (the script only loads what is missing, so extra runs cost ~1 min of warehouse).
+name: SEAO sync
+
+on:
+  schedule:
+    - cron: "0 14 * * 1,2"  # 9h/10h Montréal
+  workflow_dispatch:
+    inputs:
+      limit:
+        description: "Load at most N files (empty = all missing)"
+        required: false
+
+permissions:
+  contents: read
+
+concurrency:
+  group: seao-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: snowflake
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Write Snowflake key
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/loader_rsa_key.p8"
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/loader_rsa_key.p8"
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Sync
+        run: uv run scripts/seao_sync.py ${LIMIT:+--limit "$LIMIT"}
+        env:
+          LIMIT: ${{ inputs.limit }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
