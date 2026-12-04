@@ -18,6 +18,10 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + RENA + lobby | dbt, étapes 2–3 |
 | `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` (1.9) ; modèle dbt à l'étape 2 |
 
+## REQ (prévu, 1.5)
+
+![Flux REQ](req.png)
+
 ## Vocabulaire
 
 - **Stage** (Snowflake) : un dossier de fichiers, comme un disque ; on y dépose les JSON avant de les lire. D'où le nom `SEAO_FILES`.
@@ -39,8 +43,10 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 
 ## Modifier un schéma
 
-Dans `seao.R`, seuls trois tableaux changent : `zones` (cadres), `nodes` (boîtes, position x/y) et `edges` (flèches, points de passage). Puis :
+Dans `<flux>.R`, seuls trois tableaux changent : `zones` (cadres), `nodes` (boîtes, position x/y) et `edges` (flèches, points de passage). Puis :
+
+Le code de dessin commun est dans `draw.R`.
 
 ```bash
-Rscript docs/architecture/seao.R
+Rscript docs/architecture/<flux>.R
 ```
