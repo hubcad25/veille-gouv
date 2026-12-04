@@ -94,6 +94,8 @@ Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à j
 
 Ex. : `COALESCE(details:neq, details:NEQ)`. Sans ça, le NEQ de tous les contrats d'avant juin 2024 serait vide.
 
+**Limite connue de l'empreinte de schéma** : elle porte sur les champs *présents dans le fichier de la semaine*, pas sur le format officiel. Une semaine calme peut omettre un champ optionnel et donner une fausse alerte (ex. `hebdo_20251229_20260104`, Fêtes, 435 lignes, sans `tender.value`). Fréquence observée : environ 1 fois par an. Décision (2026-12-04) : accepter ces fausses alertes plutôt que bâtir un contrôle champ par champ (liste des chemins par fichier, alerte sur champ jamais vu ou disparition d'un champ habituel) ; à reconsidérer si elles deviennent fréquentes.
+
 **Modélisation retenue pour l'étape 2** (même logique qu'OCDS : *releases* → *compiled release*) :
 - Vrai doublon = même `ocid`, même `id` **et** même contenu (`HASH(data)`) : on n'en garde qu'un.
 - `stg_seao__versions` : une ligne par version distincte (`ocid`, `id`, `HASH(data)`), avec le premier fichier où elle apparaît. Sert à montrer les changements (ex. montant corrigé de 26 100 $ à 22 600 $, `ocds-ec9k95-1582757`, hebdo du 2022-05-30).
