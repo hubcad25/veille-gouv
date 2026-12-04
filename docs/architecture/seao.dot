@@ -1,5 +1,5 @@
 digraph seao {
-  rankdir=TB; nodesep=0.3; ranksep=0.45; newrank=true;
+  rankdir=TB; splines=ortho; forcelabels=true; nodesep=0.3; ranksep=0.6; newrank=true;
   fontname="Noto Sans"; fontsize=15;
   node [fontname="Noto Sans", fontsize=14, shape=box, style="rounded,filled", fillcolor="#ffffff", color="#334155", penwidth=1.2, margin="0.15,0.07"];
   edge [fontname="Noto Sans", fontsize=12, color="#475569", fontcolor="#334155", arrowsize=0.7];
@@ -25,6 +25,11 @@ digraph seao {
       log    [label=<<b>INGESTION_LOG</b>  <i>(table)</i><br/><font point-size="12">1 ligne = 1 chargement<br/>statut, lignes, empreinte</font>>, shape=cylinder];
     }
 
+    subgraph cluster_mon {
+      label=<<b>Surveillance</b><br/><font point-size="12">schéma à décider (1.9)</font>>; style="rounded,filled,dashed"; fillcolor="#fdf2f8"; color="#db2777";
+      health [label=<<b>SOURCE_HEALTH</b>  <i>(vue)</i><br/><font point-size="12">santé de chaque source<br/>cadence, retard, volumes</font>>, style="rounded,filled,dashed"];
+    }
+
     subgraph cluster_stg {
       label=<<b>STAGING</b><br/><font point-size="12">nettoyé, typé · dbt · étape 2</font>>; style="rounded,filled,dashed"; fillcolor="#eff6ff"; color="#3b82f6";
       node [style="rounded,filled,dashed"];
@@ -39,31 +44,29 @@ digraph seao {
       node [style="rounded,filled,dashed"];
       fct    [label=<<b>fct_contrat</b><br/><font point-size="12">qui, quoi, combien,<br/>gré à gré oui/non</font>>];
       dim    [label=<<b>dim_organisation</b><br/><font point-size="12">1 ligne = 1 organisation (NEQ)<br/>SEAO + REQ + RENA + lobby</font>>];
-      health [label=<<b>SOURCE_HEALTH</b>  <i>(vue, 1.9)</i><br/><font point-size="12">santé de chaque source<br/>cadence, retard, volumes</font>>];
     }
   }
 
   issue [label=<<b>Issue GitHub « pipeline »</b><br/><font point-size="12">ouverte si un contrôle échoue</font>>, fillcolor="#fee2e2", color="#dc2626"];
   site  [label=<<b>Site</b><br/><font point-size="12">pages contrats, organisations<br/>+ page /statut</font>>, style="rounded,filled,dashed", fillcolor="#f8fafc", color="#64748b"];
 
-  hebdo  -> sync   [label="API CKAN"];
-  sync   -> stage  [label="PUT"];
-  stage  -> weekly [label="COPY INTO"];
-  sync   -> log    [label="1 ligne / fichier\n(même transaction)", style=dashed];
+  hebdo  -> sync;
+  sync   -> stage  [xlabel="PUT"];
+  stage  -> weekly [xlabel="COPY INTO"];
+  sync   -> log    [xlabel="1 ligne / fichier\n(même transaction)", style=dashed];
   sync -> checks [style=invis];
-  log    -> checks [label="lu par", style=dotted, constraint=false];
-  health -> checks [label="seuils\n(prévu, 1.9)", style=dashed, constraint=false];
-  checks -> issue  [label="si échec", color="#dc2626", fontcolor="#dc2626"];
+  log    -> checks [xlabel="lu par", style=dotted, constraint=false];
+  health -> checks [xlabel="seuils\n(prévu, 1.9)", style=dashed, constraint=false];
+  checks -> issue  [xlabel="si échec", color="#dc2626", fontcolor="#dc2626"];
 
-  weekly   -> versions [label="dédoublonne\n(contenu identique)"];
-  versions -> contrats [label="garde la plus\nrécente / ocid"];
+  weekly   -> versions [xlabel="dédoublonne\n(contenu identique)"];
+  versions -> contrats [xlabel="garde la plus\nrécente / ocid"];
   weekly   -> fourn;
   contrats -> fct;
-  fourn    -> dim [label="NEQ"];
-  autres   -> dim [label="NEQ", color="#94a3b8"];
-  fct      -> dim [dir=none, style=dotted, label="NEQ"];
-  log      -> health [constraint=false];
-  fourn -> health [style=invis];
+  fourn    -> dim [xlabel="NEQ"];
+  autres   -> dim [xlabel="NEQ", color="#94a3b8"];
+  log      -> health;
+  {rank=same; health; weekly}
   fct -> site; dim -> site; health -> site;
 
   {rank=same; versions; fourn; autres}

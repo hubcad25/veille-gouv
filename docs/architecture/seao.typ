@@ -27,7 +27,7 @@
   [`stg_seao__fournisseurs`], [STAGING], [1 fournisseur : nom, NEQ, adresse], [`SEAO_WEEKLY` (`parties` avec rôle `supplier`)], [dbt (étape 2)],
   [`fct_contrat`], [MARTS], [1 contrat : qui, quoi, combien, gré à gré oui/non], [`stg_seao__contrats`], [dbt (étape 2)],
   [`dim_organisation`], [MARTS], [1 organisation (NEQ), toutes sources réunies], [`stg_seao__fournisseurs` + REQ + RENA + lobby], [dbt (étapes 2–3)],
-  [`SOURCE_HEALTH`], [à confirmer], [1 source : dernier chargement, retard, volumes, changements de schéma], [`INGESTION_LOG` (+ résultats dbt à l'étape 2)], [vue SQL (1.9)],
+  [`SOURCE_HEALTH`], [à décider (surveillance)], [1 source : dernier chargement, retard, volumes, changements de schéma], [`INGESTION_LOG` (+ résultats dbt à l'étape 2)], [vue SQL (1.9)],
 )
 
 #grid(columns: (1fr,), gutter: 8pt,
