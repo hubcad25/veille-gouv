@@ -9,3 +9,5 @@ __pycache__/
 # Script d'extraction CLQ : non autorisé par les conditions pour l'instant
 scripts/clq_search.py
 AGENTS.md
+# Suivi des tâches (beads), local seulement
+.beads/
