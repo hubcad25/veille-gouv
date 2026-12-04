@@ -14,6 +14,11 @@
   *✅ A (suggéré) :* #a \
   *❌ B :* #b
 ])
+#let decide(q, a, b) = box-c(rgb("#dcfce7"), rgb("#15803d"), "Décidé (2026-12-04) : " + q, [
+  *✅ Retenu :* #a \
+  *❌ Écarté :* #b
+])
+#let valide = box-c(rgb("#dcfce7"), rgb("#15803d"), "Étape validée le 2026-12-04", [Découpée en 1 epic + 9 tâches beads.])
 #let valider = box-c(rgb("#dcfce7"), rgb("#15803d"), "À valider", [Cocher : #h(0.5em) ☐ OK #h(1em) ☐ À changer : #box(width: 1fr, repeat[.])])
 
 #let tache(nom, temps, desc) = ([*#nom*], [#temps], [#desc])
@@ -47,7 +52,7 @@
 
 *Ordre :* chaque étape utilise le résultat de la précédente. On ne commence pas la 2 sans données dans la 1.
 
-#decision(
+#decide(
   "comment organiser Snowflake ?",
   [*1 base, 3 schémas* : `RAW` (fichiers tels quels) → `STAGING` (nettoyé) → `MARTS` (prêt à consulter). Standard dbt, un seul endroit à surveiller, droits simples.],
   [*1 base par couche* (`RAW_DB`, `ANALYTICS_DB`). Utile en grande équipe pour séparer les droits ; ici, ça ajoute de la configuration sans gain.],
@@ -80,25 +85,43 @@
   ```
 ]
 
-#decision(
+#decide(
   "où planifier le chargement hebdomadaire ?",
   [*GitHub Actions* (cron chaque lundi). Gratuit, visible dans le repo public (bon pour le portfolio), Python normal.],
   [*Tâche Snowflake* (`TASK`). Doit télécharger depuis Internet : exige une « external access integration », plus complexe, et consomme des crédits. *Airflow* : trop lourd pour 3 sources.],
 )
 
-#decision(
+#decide(
   "garder le JSON brut ou l'aplatir au chargement ?",
   [*Brut* (une colonne `VARIANT`). Si le SEAO ajoute un champ, rien ne casse. On aplatit dans dbt (étape 2).],
   [Aplatir dans Python avant Snowflake. Chaque changement de format casse le chargement, et ce n'est plus de l'ELT.],
 )
 
-#decision(
+#decide(
   "charger tout chaque fois, ou seulement le nouveau ?",
   [*Selon la source.* SEAO : incrémental (un fichier par semaine, on ajoute). REQ, RENA, Carrefour Lobby : instantané complet daté (`snapshot_date`), car les fiches changent sans prévenir. dbt garde la dernière version.],
   [*Tout recharger partout.* Simple, mais SEAO grossit chaque semaine et on perd l'historique (ex. : quand une entreprise est entrée dans le RENA).],
 )
 
-#valider
+#decide(
+  "où rouler le script d'ingestion ?",
+  [*Hors de Snowflake* (GitHub Actions, ou ton ordi pour le REQ). Le script télécharge, envoie au stage (`PUT`) puis charge (`COPY INTO`) avec `snowflake-connector-python`.],
+  [*Dans Snowflake* (procédure Snowpark + `TASK`). Exige une « external access integration » pour sortir sur Internet, et consomme des crédits.],
+)
+
+#decide(
+  "où mettre les stages ?",
+  [*Dans `VEILLE_GOUV.RAW`, un stage interne par source* (`SEAO_STAGE`, `REQ_STAGE`, …), chacun avec son format de fichier. Fichiers rangés par date, jamais supprimés.],
+  [*Une base `UTIL_DB` à part* (comme dans le badge 1). Utile pour partager entre plusieurs projets ; ici, il n'y en a qu'un. *Stockage externe S3* : exige un compte AWS, sans gain à ce volume.],
+)
+
+#decide(
+  "comment garder le REQ à jour malgré Cloudflare ?",
+  [*Monitor + skill.* Un GitHub Action détecte la nouvelle publication (API Données Québec) et ouvre une issue ; `/req-update` télécharge dans Chrome et charge.],
+  [*Navigateur automatisé* (Playwright) qui contourne Cloudflare : fragile et contraire à la règle de ne pas contourner les anti-robots. *Rappel manuel au calendrier* : on rate les publications.],
+)
+
+#valide
 
 
 = Étape 2 : Modélisation dbt
