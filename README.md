@@ -33,3 +33,4 @@ La valeur est dans les **liens entre sources** : une même organisation suivie �
 - [`docs/exploration.md`](docs/exploration.md) : premières explorations et projets existants
 - [`docs/sources/`](docs/sources/) : fiche détaillée par source
 - [`docs/architecture/`](docs/architecture/) : schémas des flux de données (R + ggplot2)
+- `uv run app/health.py` : tableau de bord local de la santé des pipelines (temporaire, avant la page /statut)
