@@ -51,7 +51,7 @@ digraph seao {
   stage  -> weekly [label="COPY INTO"];
   sync   -> log    [label="1 ligne / fichier\n(même transaction)", style=dashed];
   sync -> checks [style=invis];
-  log    -> checks [label="lit", style=dotted, constraint=false];
+  log    -> checks [label="lu par", style=dotted, constraint=false];
   health -> checks [label="seuils\n(prévu, 1.9)", style=dashed, constraint=false];
   checks -> issue  [label="si échec", color="#dc2626", fontcolor="#dc2626"];
 
