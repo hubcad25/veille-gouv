@@ -1,5 +1,5 @@
--- 1.2 SEAO : stage, format et table brute
--- Une ligne = une release OCDS (le fichier hebdo dépasse la limite VARIANT de 16 Mo).
+-- 1.2 SEAO: stage, file format and raw table
+-- One row = one OCDS release (the weekly file exceeds the 16 MB VARIANT limit).
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE VEILLE_GOUV_WH;
 USE SCHEMA VEILLE_GOUV.RAW;
@@ -10,8 +10,8 @@ CREATE FILE FORMAT IF NOT EXISTS SEAO_NDJSON
 CREATE STAGE IF NOT EXISTS SEAO_STAGE
   FILE_FORMAT = SEAO_NDJSON;
 
-CREATE TABLE IF NOT EXISTS SEAO_HEBDO (
+CREATE TABLE IF NOT EXISTS SEAO_WEEKLY (
   data      VARIANT,
-  fichier   STRING,
-  charge_le TIMESTAMP_NTZ
+  file_name STRING,
+  loaded_at TIMESTAMP_NTZ
 );
