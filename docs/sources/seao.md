@@ -81,6 +81,12 @@ Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à j
 
 **Constaté au chargement de l'historique (2026-12-04)** : le `id` d'un release n'est **pas** une version unique. Une même paire (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur les 59 premiers fichiers). Certains fichiers contiennent aussi des copies internes (`hebdo_20220606_20220612` : 1 723 releases en double identiques, 4 différentes). Pour le dernier état : trier par `date` du release puis par fichier le plus récent, pas par `id`.
 
+**Modélisation retenue pour l'étape 2** (même logique qu'OCDS : *releases* → *compiled release*) :
+- Vrai doublon = même `ocid`, même `id` **et** même contenu (`HASH(data)`) : on n'en garde qu'un.
+- `stg_seao__versions` : une ligne par version distincte (`ocid`, `id`, `HASH(data)`), avec le premier fichier où elle apparaît. Sert à montrer les changements (ex. montant corrigé de 26 100 $ à 22 600 $, `ocds-ec9k95-1582757`, hebdo du 2022-05-30).
+- `stg_seao__contrats` : état actuel, une ligne par `ocid` : version la plus récente par `date`, puis par fichier le plus récent.
+- Pas de snapshot dbt : `RAW` garde tous les fichiers, l'historique se recalcule à partir d'eux.
+
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 
 Trois types de fichiers par période (mensuel) :
