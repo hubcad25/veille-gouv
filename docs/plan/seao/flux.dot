@@ -1,0 +1,67 @@
+digraph seao {
+  rankdir=LR; nodesep=0.35; ranksep=0.55; newrank=true;
+  fontname="Noto Sans"; fontsize=11;
+  node [fontname="Noto Sans", fontsize=10, shape=box, style="rounded,filled", fillcolor="#ffffff", color="#334155", penwidth=1.2, margin="0.15,0.07"];
+  edge [fontname="Noto Sans", fontsize=8.5, color="#475569", fontcolor="#334155", arrowsize=0.7];
+
+  subgraph cluster_src {
+    label=<<b>Données Québec</b><br/><font point-size="9">source externe</font>>; style="rounded,filled"; fillcolor="#f1f5f9"; color="#94a3b8";
+    hebdo [label=<<b>hebdo_*.json</b><br/><font point-size="8.5">1 fichier / semaine<br/>319 depuis 2021</font>>, shape=note, style=filled, fillcolor="#ffffff"];
+  }
+
+  subgraph cluster_gha {
+    label=<<b>GitHub Actions</b><br/><font point-size="9">lundi + mardi 9 h</font>>; style="rounded,filled"; fillcolor="#f5f3ff"; color="#8b5cf6";
+    sync   [label=<<b>seao_sync.py</b><br/><font point-size="8.5">télécharge ce qui manque<br/>JSON → 1 ligne par release</font>>];
+    checks [label=<<b>ingestion_checks.py</b><br/><font point-size="8.5">fraîcheur, empreinte,<br/>journal = table, doublons</font>>];
+  }
+
+  subgraph cluster_sf {
+    label=<<b>Snowflake · base VEILLE_GOUV</b>>; style="rounded"; color="#0ea5e9"; penwidth=1.5;
+
+    subgraph cluster_raw {
+      label=<<b>RAW</b><br/><font point-size="9">tel que reçu, jamais modifié · étape 1 ✔</font>>; style="rounded,filled"; fillcolor="#dcfce7"; color="#16a34a";
+      stage [label=<<b>SEAO_STAGE</b>  <i>(stage)</i><br/><font point-size="8.5">dossier de FICHIERS dans Snowflake<br/>seao/&lt;date&gt;/hebdo_*.ndjson.gz</font>>, shape=folder, fillcolor="#fefce8", color="#a16207"];
+      weekly [label=<<b>SEAO_WEEKLY</b>  <i>(table)</i><br/><font point-size="8.5">1 ligne = 1 release (JSON brut)<br/>+ file_name, loaded_at</font>>, shape=cylinder];
+      log    [label=<<b>INGESTION_LOG</b>  <i>(table)</i><br/><font point-size="8.5">1 ligne = 1 chargement<br/>statut, lignes, empreinte</font>>, shape=cylinder];
+    }
+
+    subgraph cluster_stg {
+      label=<<b>STAGING</b><br/><font point-size="9">nettoyé, typé · dbt · étape 2</font>>; style="rounded,filled,dashed"; fillcolor="#eff6ff"; color="#3b82f6";
+      node [style="rounded,filled,dashed"];
+      versions [label=<<b>stg_seao__versions</b><br/><font point-size="8.5">1 ligne = 1 version distincte<br/>(ocid, id, HASH(data))<br/>= historique des changements</font>>];
+      contrats [label=<<b>stg_seao__contrats</b><br/><font point-size="8.5">1 ligne = 1 dossier (ocid)<br/>version la plus récente<br/>= état actuel</font>>];
+      fourn    [label=<<b>stg_seao__fournisseurs</b><br/><font point-size="8.5">1 ligne = 1 fournisseur<br/>nom, NEQ, adresse</font>>];
+      autres   [label=<<b>stg_req__*, stg_rena__*</b><br/><font point-size="8.5">autres sources (1.5, 1.6)</font>>, color="#94a3b8", fontcolor="#64748b"];
+    }
+
+    subgraph cluster_marts {
+      label=<<b>MARTS</b><br/><font point-size="9">prêt à consulter · dbt · étape 2+</font>>; style="rounded,filled,dashed"; fillcolor="#fff7ed"; color="#ea580c";
+      node [style="rounded,filled,dashed"];
+      fct    [label=<<b>fct_contrat</b><br/><font point-size="8.5">qui, quoi, combien,<br/>gré à gré oui/non</font>>];
+      dim    [label=<<b>dim_organisation</b><br/><font point-size="8.5">1 ligne = 1 organisation (NEQ)<br/>SEAO + REQ + RENA + lobby</font>>];
+      health [label=<<b>SOURCE_HEALTH</b>  <i>(vue, 1.9)</i><br/><font point-size="8.5">santé de chaque source<br/>schéma à confirmer</font>>];
+    }
+  }
+
+  issue [label=<<b>Issue GitHub « pipeline »</b><br/><font point-size="8.5">ouverte si un contrôle échoue</font>>, fillcolor="#fee2e2", color="#dc2626"];
+  site  [label=<<b>Site</b><br/><font point-size="8.5">pages contrats, organisations<br/>+ page /statut</font>>, style="rounded,filled,dashed", fillcolor="#f8fafc", color="#64748b"];
+
+  hebdo  -> sync   [label="API CKAN"];
+  sync   -> stage  [label="PUT"];
+  stage  -> weekly [label="COPY INTO"];
+  sync   -> log    [label="1 ligne / fichier\n(même transaction)", style=dashed];
+  log    -> checks [label="lit", style=dotted];
+  checks -> issue  [label="si échec", color="#dc2626", fontcolor="#dc2626"];
+
+  weekly   -> versions [label="dédoublonne\n(contenu identique)"];
+  versions -> contrats [label="garde la plus\nrécente / ocid"];
+  weekly   -> fourn;
+  contrats -> fct;
+  fourn    -> dim [label="NEQ"];
+  autres   -> dim [label="NEQ", color="#94a3b8"];
+  fct      -> dim [dir=none, style=dotted, label="NEQ"];
+  log      -> health;
+  fct -> site; dim -> site; health -> site;
+
+  {rank=same; versions; fourn; autres}
+}
