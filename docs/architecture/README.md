@@ -24,6 +24,7 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 - **STAGING** (dbt) : un schéma de *tables* nettoyées. Même mot, aucun rapport.
 - **RAW** : la preuve, jamais modifiée ; si un modèle a un bogue, on recalcule tout à partir d'ici.
 - **STAGING** : une source à la fois, propre et typée. **MARTS** : ce que le site lit, sources reliées par NEQ.
+- **Heures en UTC** : les colonnes `*_utc` sont en UTC. Pour l'heure de Montréal : `CONVERT_TIMEZONE('UTC', 'America/Toronto', loaded_at_utc)`.
 
 ## Règles
 

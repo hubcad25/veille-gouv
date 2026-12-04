@@ -6,7 +6,8 @@
 
 - freshness : latest OK file of a source is older than its expected cadence
 - schema    : a file loaded since --since has a different schema hash than the previous file
-- reconcile : rows in the raw table ≠ row_count logged in INGESTION_LOG (double or partial load)
+- reconcile : rows in the raw table ≠ row_count logged in INGESTION_LOG (partial load)
+- double loads : more than one OK load under the same staged file name
 - in-file duplicates : same (ocid, id) twice in a file loaded since --since. Across files it is
   normal:
   SEAO republishes the same release id with updated content.
@@ -28,7 +29,7 @@ def check_freshness(cur):
     for source, days in CADENCE_DAYS.items():
         cur.execute(
             """
-            SELECT MAX(source_modified), DATEDIFF('day', MAX(source_modified), SYSDATE())
+            SELECT MAX(source_modified_utc), DATEDIFF('day', MAX(source_modified_utc), SYSDATE())
             FROM INGESTION_LOG WHERE source = %s AND status = 'OK'
             """,
             (source,),
@@ -43,13 +44,13 @@ def check_schema(cur, since):
     cur.execute(
         """
         WITH ok AS (
-          SELECT source, file_name, schema_hash, loaded_at,
-                 LAG(schema_hash) OVER (PARTITION BY source ORDER BY source_modified, loaded_at) AS prev_hash,
-                 LAG(file_name)   OVER (PARTITION BY source ORDER BY source_modified, loaded_at) AS prev_file
+          SELECT source, file_name, schema_hash, loaded_at_utc,
+                 LAG(schema_hash) OVER (PARTITION BY source ORDER BY source_modified_utc, loaded_at_utc) AS prev_hash,
+                 LAG(file_name)   OVER (PARTITION BY source ORDER BY source_modified_utc, loaded_at_utc) AS prev_file
           FROM INGESTION_LOG WHERE status = 'OK'
         )
         SELECT source, file_name, prev_file FROM ok
-        WHERE loaded_at >= %s AND prev_hash IS NOT NULL AND schema_hash <> prev_hash
+        WHERE loaded_at_utc >= %s AND prev_hash IS NOT NULL AND schema_hash <> prev_hash
         ORDER BY source, file_name
         """,
         (since,),
@@ -74,13 +75,26 @@ def check_reconcile(cur):
     return [f"SEAO: {f} logged {g} rows, table has {l}" for f, g, l in cur.fetchall()]
 
 
+def check_double_loads(cur):
+    # Two OK loads under the same staged file name: their rows can no longer be told apart.
+    # Totals still match in check_reconcile, so this is what catches it (case of the 22
+    # SEAO files republished under the same name and loaded in the same run).
+    cur.execute(
+        """
+        SELECT source, file_name, COUNT(*) FROM INGESTION_LOG
+        WHERE status = 'OK' GROUP BY 1, 2 HAVING COUNT(*) > 1
+        """
+    )
+    return [f"{s}: {f} loaded {n} times" for s, f, n in cur.fetchall()]
+
+
 def check_in_file_duplicates(cur, since):
     # Only files loaded in this run: a past anomaly alerts once, not on every run
     cur.execute(
         """
         SELECT file_name, COUNT(*) FROM (
           SELECT w.file_name FROM SEAO_WEEKLY w
-          JOIN INGESTION_LOG g ON g.file_name = w.file_name AND g.status = 'OK' AND g.loaded_at >= %s
+          JOIN INGESTION_LOG g ON g.file_name = w.file_name AND g.status = 'OK' AND g.loaded_at_utc >= %s
           GROUP BY w.file_name, w.data:ocid, w.data:id HAVING COUNT(*) > 1
         ) GROUP BY 1
         """,
@@ -101,6 +115,7 @@ def main():
         "freshness": check_freshness(cur),
         "schema": check_schema(cur, args.since),
         "reconcile": check_reconcile(cur),
+        "double loads": check_double_loads(cur),
         "in-file duplicates": check_in_file_duplicates(cur, args.since),
     }
     conn.close()

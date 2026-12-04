@@ -50,10 +50,10 @@ def list_weekly_files():
 
 
 def loaded_files(cur):
-    """name → source_modified of the latest OK load, per file."""
+    """name → source_modified_utc of the latest OK load, per file."""
     cur.execute(
         """
-        SELECT REGEXP_SUBSTR(file_name, 'hebdo_[0-9_]+') AS name, MAX(source_modified)
+        SELECT REGEXP_SUBSTR(file_name, 'hebdo_[0-9_]+') AS name, MAX(source_modified_utc)
         FROM INGESTION_LOG
         WHERE source = %s AND status = 'OK'
         GROUP BY 1
@@ -89,7 +89,7 @@ def log(cur, file_name, rows, status, schema_hash, message, modified):
     cur.execute(
         """
         INSERT INTO INGESTION_LOG
-          (loaded_at, source, file_name, row_count, status, schema_hash, message, source_modified)
+          (loaded_at_utc, source, file_name, row_count, status, schema_hash, message, source_modified_utc)
         SELECT SYSDATE(), %s, %s, %s, %s, %s, %s, %s
         """,
         (SOURCE, file_name, rows, status, schema_hash, message and message[:1000], modified),
@@ -110,7 +110,7 @@ def load(cur, f, workdir):
         cur.execute("BEGIN")
         cur.execute(
             f"""
-            COPY INTO SEAO_WEEKLY (data, file_name, loaded_at)
+            COPY INTO SEAO_WEEKLY (data, file_name, loaded_at_utc)
             FROM (SELECT $1, METADATA$FILENAME, SYSDATE() FROM {STAGE}/{stage_dir}/)
             FILES = ('{ndjson.name}.gz')
             FORCE = TRUE
