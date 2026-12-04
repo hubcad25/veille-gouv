@@ -155,6 +155,8 @@ def main():
                 failures += 1
                 print(f"ERROR  {f['name']}: {e}", file=sys.stderr, flush=True)
 
+    if todo and not args.dry_run:
+        cur.execute(f"ALTER STAGE {STAGE.lstrip('@')} REFRESH")  # directory table, shown in Snowsight
     conn.close()
     sys.exit(1 if failures else 0)
 
