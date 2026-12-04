@@ -4,7 +4,7 @@
 # ///
 """1.8 Ingestion checks: exit 1 (and print why) when something needs a human.
 
-- freshness : latest OK file of a source is older than its expected cadence
+- freshness : latest OK file of a source is older than its cadence (MARTS.SOURCE_HEALTH)
 - schema    : a file loaded since --since has a different schema hash than the previous file
 - reconcile : rows in the raw table ≠ row_count logged in INGESTION_LOG (partial load)
 - double loads : more than one OK load under the same staged file name
@@ -20,24 +20,18 @@ import sys
 
 import sf
 
-# Maximum age (days) of the latest OK file before alerting
-CADENCE_DAYS = {"SEAO": 10}
-
-
 def check_freshness(cur):
-    problems = []
-    for source, days in CADENCE_DAYS.items():
-        cur.execute(
-            """
-            SELECT MAX(source_modified_utc), DATEDIFF('day', MAX(source_modified_utc), SYSDATE())
-            FROM INGESTION_LOG WHERE source = %s AND status = 'OK'
-            """,
-            (source,),
-        )
-        latest, age = cur.fetchone()
-        if latest is None or age > days:
-            problems.append(f"{source}: latest file published {latest} ({age} days ago, expected ≤ {days})")
-    return problems
+    # Thresholds live in MARTS.SOURCE_HEALTH (single definition of each source's cadence)
+    cur.execute(
+        """
+        SELECT source, last_source_modified_utc, days_since_last_source_file, alert_after_days
+        FROM VEILLE_GOUV.MARTS.SOURCE_HEALTH
+        WHERE is_late
+        """
+    )
+    return [
+        f"{s}: latest file published {m} ({d} days ago, expected ≤ {a})" for s, m, d, a in cur.fetchall()
+    ]
 
 
 def check_schema(cur, since):

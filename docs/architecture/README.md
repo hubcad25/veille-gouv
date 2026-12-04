@@ -16,7 +16,7 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `stg_seao__fournisseurs` | STAGING | 1 fournisseur : nom, NEQ, adresse | `SEAO_WEEKLY` (`parties` au rôle `supplier`) | dbt, étape 2 |
 | `fct_contrat` | MARTS | 1 contrat : qui, quoi, combien, gré à gré oui/non | `stg_seao__contrats` | dbt, étape 2 |
 | `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + RENA + lobby | dbt, étapes 2–3 |
-| `SOURCE_HEALTH` | à décider | 1 source : dernier chargement, retard, volumes, changements de schéma | `INGESTION_LOG` (+ résultats dbt à l'étape 2) | vue SQL (1.9) |
+| `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` (1.9) ; modèle dbt à l'étape 2 |
 
 ## Vocabulaire
 

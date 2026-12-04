@@ -20,8 +20,8 @@ zones <- tribble(
   "gha",       "GitHub Actions",            "lundi + mardi 9 h",                         3.6,   7.0,   1.7,  10.1,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",        "Snowflake · VEILLE_GOUV",   NA,                                          7.4,  19.5,  -0.25,  10.5,   NA,        "#0ea5e9", FALSE,
   "raw",       "RAW",                       "tel que reçu · étape 1 (fait)", 7.7, 11.5, 0.4,   7.6,   "#dcfce7", "#16a34a", FALSE,
-  "staging",   "STAGING",                   "nettoyé, typé · dbt · étape 2",             12.1,  15.9,  0.4,   8.1,   "#eff6ff", "#3b82f6", TRUE,
-  "mon",       "Surveillance",              "schéma à décider (1.9)",                    12.1,  15.9,  8.4,  10.2,   "#fdf2f8", "#db2777", TRUE,
+  "staging",   "STAGING",                   "nettoyé, typé · dbt · étape 2",             12.1,  15.9,  0.4,   7.95,   "#eff6ff", "#3b82f6", TRUE,
+  "mon",       "Surveillance",              "MARTS · vue SQL (dbt à l'étape 2)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
   "marts",     "MARTS",                     "prêt à consulter · étape 2+",         16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", TRUE
 )
 
@@ -40,7 +40,7 @@ nodes <- tribble(
   "contrats", 14.0, 4.3,  3.4, 1.1,  "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", TRUE,
   "fourn",    14.0, 5.9,  3.4, 1.0,  "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nnom, NEQ, adresse",  "white",   "#334155", TRUE,
   "autres",   14.0, 7.3,  3.4, 0.9,  "stg_req__*, stg_rena__*",  "autres sources (1.5, 1.6)",                  "white",   "#94a3b8", TRUE,
-  "health",   14.0, 9.4,  3.4, 1.0,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", TRUE,
+  "health",   14.0, 9.4,  3.4, 1.0,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
   "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "qui, quoi, combien,\ngré à gré oui/non",      "white",   "#334155", TRUE,
   "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, RENA, lobby", "white", "#334155", TRUE,
   "site",     21.4, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
@@ -72,7 +72,7 @@ edges <- list(
   list(path = elbow(R("dim"), L("site", 0.25), 19.85)),
   list(path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),
   list(path = list(B("log", -0.6), c(9.0, 8.85), R("checks", -0.25)), label = "lu par", lx = 7.9, ly = 8.85, lty = "dotted"),
-  list(path = list(L("health", 0.2), R("checks", 0.5)), label = "seuils (prévu, 1.9)", lx = 9.0, ly = 9.6, lty = "dashed"),
+  list(path = list(L("health", 0.2), R("checks", 0.5)), label = "seuils (cadence)", lx = 9.0, ly = 9.6),
   list(path = list(L("checks"), R("issue")), label = "si échec", lx = 3.4, ly = 8.8, col = "#dc2626"),
   list(path = list(R("health"), c(21.4, 9.4), B("site")), lty = "dashed")
 )
