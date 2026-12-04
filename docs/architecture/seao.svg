@@ -30,7 +30,7 @@
 <title>cluster_raw</title>
 <path fill="#dcfce7" stroke="#16a34a" stroke-width="1.5" d="M240.5,-616C240.5,-616 666.5,-616 666.5,-616 672.5,-616 678.5,-622 678.5,-628 678.5,-628 678.5,-832 678.5,-832 678.5,-838 672.5,-844 666.5,-844 666.5,-844 240.5,-844 240.5,-844 234.5,-844 228.5,-838 228.5,-832 228.5,-832 228.5,-628 228.5,-628 228.5,-622 234.5,-616 240.5,-616"/>
 <text text-anchor="start" x="436.5" y="-829" font-family="Noto Sans" font-weight="bold" font-size="15.00">RAW</text>
-<text text-anchor="start" x="343.5" y="-816.4" font-family="Noto Sans" font-size="12.00">tel que reçu, jamais modifié · étape 1 ✔</text>
+<text text-anchor="start" x="335" y="-816.4" font-family="Noto Sans" font-size="12.00">tel que reçu, jamais modifié · étape 1 (fait)</text>
 </g>
 <g id="clust5" class="cluster">
 <title>cluster_stg</title>

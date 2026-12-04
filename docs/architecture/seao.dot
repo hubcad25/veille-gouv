@@ -19,7 +19,7 @@ digraph seao {
     label=<<b>Snowflake · base VEILLE_GOUV</b>>; style="rounded"; color="#0ea5e9"; penwidth=1.5;
 
     subgraph cluster_raw {
-      label=<<b>RAW</b><br/><font point-size="12">tel que reçu, jamais modifié · étape 1 ✔</font>>; style="rounded,filled"; fillcolor="#dcfce7"; color="#16a34a";
+      label=<<b>RAW</b><br/><font point-size="12">tel que reçu, jamais modifié · étape 1 (fait)</font>>; style="rounded,filled"; fillcolor="#dcfce7"; color="#16a34a";
       stage [label=<<b>SEAO_FILES</b>  <i>(stage)</i><br/><font point-size="12">dossier de FICHIERS dans Snowflake<br/>seao/&lt;date&gt;/hebdo_*.ndjson.gz</font>>, shape=folder, fillcolor="#fefce8", color="#a16207"];
       weekly [label=<<b>SEAO_WEEKLY</b>  <i>(table)</i><br/><font point-size="12">1 ligne = 1 release (JSON brut)<br/>+ file_name, loaded_at</font>>, shape=cylinder];
       log    [label=<<b>INGESTION_LOG</b>  <i>(table)</i><br/><font point-size="12">1 ligne = 1 chargement<br/>statut, lignes, empreinte</font>>, shape=cylinder];
