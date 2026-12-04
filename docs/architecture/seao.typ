@@ -1,4 +1,4 @@
-#set page(paper: "us-letter", margin: (x: 1.5cm, y: 1.3cm), numbering: "1")
+#set page(paper: "us-letter", flipped: true, margin: (x: 1.5cm, y: 1.3cm), numbering: "1")
 #set text(font: "Noto Sans", size: 9.5pt, lang: "fr")
 #show heading.where(level: 1): it => block(above: 1em, below: 0.6em, text(size: 15pt, fill: rgb("#1d4ed8"), it))
 #show raw: set text(font: "DejaVu Sans Mono", size: 8.5pt)
@@ -9,7 +9,7 @@
 #v(-0.5em)
 #text(fill: rgb("#64748b"))[Source : `docs/architecture/seao.dot` · trait plein = construit (étape 1) · pointillé = prévu (étapes 2+)]
 
-#align(center, image("seao.svg", height: 22.5cm))
+#align(center, image("seao.svg", width: 100%, height: 16.8cm, fit: "contain"))
 
 #set page(flipped: true)
 
