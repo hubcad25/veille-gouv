@@ -60,7 +60,7 @@
 
 #taches(
   tache("1.1 Mise en place Snowflake", "30 min", [Base `VEILLE_GOUV`, schémas `RAW` / `STAGING` / `MARTS`, entrepôt X-Small, auto-suspend 60 s, resource monitor à 80 %]),
-  tache("1.2 SEAO manuel", "1 h", [1 fichier JSON → stage `seao/<date>/` → `COPY INTO RAW.SEAO_HEBDO` → `SELECT` qui marche]),
+  tache("1.2 SEAO manuel", "1 h", [1 fichier JSON → stage `seao/<date>/` → `COPY INTO RAW.SEAO_WEEKLY` → `SELECT` qui marche]),
   tache("1.3 SEAO automatique", "3–4 h", [Script Python : trouve les nouveaux fichiers (API Données Québec) → les charge. Roule chaque lundi]),
   tache("1.4 Journal d'ingestion", "1 h", [Table `RAW.INGESTION_LOG` : date, source, fichier, nb de lignes, statut]),
   tache("1.5a REQ : chargement", "2 h", [Script local : ZIP → CSV compressés → stage `req/<date>/` → `RAW`]),
@@ -76,7 +76,7 @@
   Après 1.2, cette requête doit renvoyer des contrats :
   ```sql
   SELECT data:tender:title::string, data:awards[0]:suppliers[0]:name::string
-  FROM RAW.SEAO_HEBDO LIMIT 5;
+  FROM RAW.SEAO_WEEKLY LIMIT 5;
   ```
 ]
 
