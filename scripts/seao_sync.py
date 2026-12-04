@@ -25,7 +25,7 @@ import sf
 
 CKAN = "https://www.donneesquebec.ca/recherche/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao"
 SOURCE = "SEAO"
-STAGE = "@VEILLE_GOUV.RAW.SEAO_STAGE"
+STAGE = "@VEILLE_GOUV.RAW.SEAO_FILES"
 
 
 def list_weekly_files():
@@ -41,7 +41,12 @@ def list_weekly_files():
         for res in resources
         if res["name"].startswith("hebdo_") and res["name"].endswith(".json")
     ]
-    return sorted(files, key=lambda f: f["name"])
+    # Données Québec sometimes republishes a corrected file under the same name: keep the latest
+    latest = {}
+    for f in files:
+        if f["name"] not in latest or f["modified"] > latest[f["name"]]["modified"]:
+            latest[f["name"]] = f
+    return sorted(latest.values(), key=lambda f: f["name"])
 
 
 def loaded_files(cur):
