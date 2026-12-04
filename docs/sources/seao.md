@@ -79,6 +79,8 @@ Distribution des `tag` sur l'échantillon réel (4 775 releases, semaine du 2026
 
 Note : un même `ocid` peut apparaître plusieurs fois (historique de mises à jour) — nécessite une logique de « dernier état connu » par `ocid`, comme tout flux OCDS.
 
+**Constaté au chargement de l'historique (2026-12-04)** : le `id` d'un release n'est **pas** une version unique. Une même paire (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur les 59 premiers fichiers). Certains fichiers contiennent aussi des copies internes (`hebdo_20220606_20220612` : 1 723 releases en double identiques, 4 différentes). Pour le dernier état : trier par `date` du release puis par fichier le plus récent, pas par `id`.
+
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 
 Trois types de fichiers par période (mensuel) :
