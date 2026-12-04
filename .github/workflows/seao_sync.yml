@@ -10,9 +10,14 @@ on:
       limit:
         description: "Load at most N files (empty = all missing)"
         required: false
+      simulate_failure:
+        description: "Fail the checks on purpose (tests the pipeline alert)"
+        type: boolean
+        default: false
 
 permissions:
   contents: read
+  issues: write
 
 concurrency:
   group: seao-sync
@@ -25,6 +30,9 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - uses: astral-sh/setup-uv@v6
+      - name: Run start
+        id: start
+        run: echo "since=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_OUTPUT"
       - name: Write Snowflake key
         run: |
           install -m 600 /dev/null "$RUNNER_TEMP/loader_rsa_key.p8"
@@ -36,3 +44,27 @@ jobs:
         env:
           LIMIT: ${{ inputs.limit }}
           SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      - name: Checks
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run scripts/ingestion_checks.py --since "${{ steps.start.outputs.since }}" ${SIMULATE:+--simulate-failure} | tee "$RUNNER_TEMP/checks.txt"
+        env:
+          SIMULATE: ${{ inputs.simulate_failure && '1' || '' }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      # One open issue per workflow, labelled "pipeline": created on first failure, commented after
+      - name: Alert
+        if: failure()
+        run: |
+          title="Pipeline en échec : $GITHUB_WORKFLOW"
+          body="$(printf 'Run : %s\n\n```\n%s\n```' "$RUN_URL" "$(cat "$RUNNER_TEMP/checks.txt" 2>/dev/null || echo 'Sync failed before checks, see run log.')")"
+          gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
+          issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --label pipeline --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

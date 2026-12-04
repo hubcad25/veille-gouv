@@ -9,21 +9,19 @@ reports a newer last_modified than the one logged (corrected file).
 The first run therefore backfills the full history (hebdo files since 2021).
 
 Usage : uv run scripts/seao_sync.py [--dry-run] [--limit N]
-Auth  : key pair of VEILLE_GOUV_LOADER_SVC (sql/04_loader_role.sql), path in
-        SNOWFLAKE_PRIVATE_KEY_FILE (default ~/.config/snowflake/loader_rsa_key.p8).
+Auth  : see sf.py (service user VEILLE_GOUV_LOADER_SVC, key pair).
 """
 
 import argparse
 import hashlib
 import json
-import os
 import sys
 import tempfile
 import urllib.request
 from datetime import date, datetime
 from pathlib import Path
 
-import snowflake.connector
+import sf
 
 CKAN = "https://www.donneesquebec.ca/recherche/api/3/action/package_show?id=systeme-electronique-dappel-doffres-seao"
 SOURCE = "SEAO"
@@ -132,19 +130,7 @@ def main():
     parser.add_argument("--limit", type=int, help="load at most N files")
     args = parser.parse_args()
 
-    conn = snowflake.connector.connect(
-        account=os.environ.get("SNOWFLAKE_ACCOUNT", "HLIGEJL-JAB17909"),
-        user=os.environ.get("SNOWFLAKE_USER", "VEILLE_GOUV_LOADER_SVC"),
-        authenticator="SNOWFLAKE_JWT",
-        private_key_file=os.environ.get(
-            "SNOWFLAKE_PRIVATE_KEY_FILE", str(Path.home() / ".config/snowflake/loader_rsa_key.p8")
-        ),
-        role="VEILLE_GOUV_LOADER",
-        warehouse="VEILLE_GOUV_WH",
-        database="VEILLE_GOUV",
-        schema="RAW",
-        enable_server_session_keep_alive_auto_detection=False,
-    )
+    conn = sf.connect()
     cur = conn.cursor()
 
     done = loaded_files(cur)
