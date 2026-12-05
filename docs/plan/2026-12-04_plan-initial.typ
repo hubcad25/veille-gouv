@@ -32,7 +32,7 @@
 #align(center)[
   #text(size: 22pt, weight: "bold")[veille-gouv : plan du projet]
   #v(-0.4em)
-  #text(fill: rgb("#64748b"))[Plan initial · 2026-12-04 · étape 1 validée, étapes 2 à 5 = intentions (à replanifier après l'étape 1) · accès Carrefour Lobby autorisé · 5 étapes → issues beads]
+  #text(fill: rgb("#64748b"))[Plan initial · 2026-12-04 · étape 1 validée, étapes 2 à 5 = intentions (à replanifier après l'étape 1) · accès Carrefour Lobby demandé (en attente) · 5 étapes → issues beads]
 ]
 
 #v(0.6em)
@@ -43,8 +43,8 @@
   columns: (auto, 1fr, auto), stroke: 0.4pt + rgb("#cbd5e1"), inset: 7pt,
   fill: (_, y) => if y == 0 { rgb("#e2e8f0") },
   [*Étape*], [*Ce que ça prouve à la fin*], [*Temps*],
-  [1. Ingestion], [SEAO, REQ, RENA et Carrefour Lobby arrivent seuls dans Snowflake], [12–16 h],
-  [2. dbt], [Des tables propres et testées : une ligne = un contrat, une ligne = une organisation], [8–10 h],
+  [1. Ingestion], [SEAO, REQ et Carrefour Lobby arrivent seuls dans Snowflake], [12–16 h],
+  [2. dbt], [Des tables propres et testées : une ligne = un contrat, une ligne = une organisation], [10–11 h],
   [3. Entités], [Une organisation = une fiche, même si son nom varie], [10–15 h],
   [4. Lobbying], [Le lien « X a fait du lobbying → X a obtenu un contrat »], [10–15 h],
   [5. Publication], [Un fil simple : « qui a obtenu quoi cette semaine »], [plus tard],
@@ -61,7 +61,7 @@
 
 = Étape 1 : Ingestion (Snowflake RAW)
 
-*But :* les 4 sources arrivent dans Snowflake *telles quelles*, sans transformation.
+*But :* les 3 sources arrivent dans Snowflake *telles quelles*, sans transformation.
 
 #taches(
   tache("1.1 Mise en place Snowflake", "30 min", [Base `VEILLE_GOUV`, schémas `RAW` / `STAGING` / `MARTS`, entrepôt X-Small, auto-suspend 60 s, resource monitor à 80 %]),
@@ -71,8 +71,8 @@
   tache("1.5a REQ : chargement", "2 h", [Script local : ZIP → CSV compressés → stage `req/<date>/` → `RAW`]),
   tache("1.5b REQ : monitor", "1–2 h", [GitHub Action quotidien : date de publication (API Données Québec) plus récente que notre dernier fichier → issue GitHub (notification)]),
   tache("1.5c REQ : skill", "2 h", [Skill Claude Code `/req-update` : télécharge le ZIP dans Chrome (Cloudflare bloque les scripts), lance 1.5a, ferme l'issue]),
-  tache("1.6 RENA", "1 h", [CSV mensuel → `RAW.RENA`]),
-  tache("1.7 Carrefour Lobby", "4–6 h", [Accès autorisé (API ou export) → `RAW.CLQ_MANDATS`, une fois par jour]),
+  tache("1.7a Carrefour Lobby : simulation", "3 h", [Pipeline complet jusqu'à `RAW`, alimenté par les échantillons (tables `_SIM`)]),
+  tache("1.7b Carrefour Lobby : activation", "1–2 h", [Après l'autorisation : lecteur API (ou export), cron et contrôles activés]),
 )
 
 *Historique :* chaque fichier reste dans le stage, rangé par date, jamais supprimé (environ 1,4 Go/an, quelques cents).
@@ -99,8 +99,8 @@
 
 #decide(
   "charger tout chaque fois, ou seulement le nouveau ?",
-  [*Selon la source.* SEAO : incrémental (un fichier par semaine, on ajoute). REQ, RENA, Carrefour Lobby : instantané complet daté (`snapshot_date`), car les fiches changent sans prévenir. dbt garde la dernière version.],
-  [*Tout recharger partout.* Simple, mais SEAO grossit chaque semaine et on perd l'historique (ex. : quand une entreprise est entrée dans le RENA).],
+  [*Selon la source.* SEAO : incrémental (un fichier par semaine, on ajoute). REQ, Carrefour Lobby : instantané complet daté (`snapshot_date`), car les fiches changent sans prévenir. dbt garde la dernière version.],
+  [*Tout recharger partout.* Simple, mais SEAO grossit chaque semaine et on perd l'historique (ex. : quand une entreprise a changé de nom au REQ).],
 )
 
 #decide(
@@ -126,15 +126,20 @@
 
 = Étape 2 : Modélisation dbt
 
-*But :* passer du JSON brut à des tables lisibles et *testées*.
+*But :* passer du brut (`RAW`) à des tables lisibles et *testées* (`STAGING`, `MARTS`). Sources : SEAO et REQ (déjà chargés). Lobby : étape 4.
 
 #taches(
-  tache("2.1 Projet dbt", "1 h", [`dbt-core` + `dbt-snowflake` dans le repo, connexion qui marche (`dbt debug`)]),
-  tache("2.2 Staging SEAO", "3 h", [`stg_seao__contrats`, `stg_seao__fournisseurs` : une ligne par contrat, colonnes typées]),
-  tache("2.3 Staging REQ et RENA", "2 h", [`stg_req__entreprises`, `stg_req__noms`, `stg_rena__exclusions`]),
-  tache("2.4 Tests", "1 h", [NEQ = 10 chiffres, montant ≥ 0, identifiant de contrat unique]),
+  tache("2.1 Projet dbt + rôle", "1,5 h", [`dbt-core` + `dbt-snowflake` (via `uv`), rôle `VEILLE_GOUV_TRANSFORMER`, `sources.yml` sur `RAW`, `dbt debug` qui passe]),
+  tache("2.2 Staging SEAO", "3–4 h", [`stg_seao__versions` (1 version distincte : vrais doublons retirés), `stg_seao__contrats` (état actuel par `ocid`), `stg_seao__fournisseurs`]),
+  tache("2.3 Staging REQ", "2 h", [`stg_req__entreprises`, `stg_req__noms` : dernier snapshot, codes traduits par `REQ_CODE_VALUE`]),
+  tache("2.4 Tests", "1 h", [NEQ = 10 chiffres, montant ≥ 0, `ocid` unique dans `stg_seao__contrats`, NEQ fournisseur connu du REQ (avertissement)]),
   tache("2.5 Premiers marts", "2 h", [`fct_contrat` (qui, quoi, combien, gré à gré oui/non), `dim_organisation` par NEQ]),
+  tache("2.6 dbt automatique", "1 h", [`dbt build` dans GitHub Actions après `seao_sync` ; échec → issue « pipeline »]),
 )
+
+#exemple[
+  Pourquoi `stg_seao__versions` (découvert au chargement, voir `docs/sources/seao.md`) : un même contrat (`ocid`, `id`) revient dans plusieurs fichiers hebdo avec un contenu différent (21 229 cas sur 59 fichiers). On garde chaque version distincte (sert à montrer « montant corrigé de 26 100 \$ à 22 600 \$ »), puis la plus récente devient l'état actuel.
+]
 
 #exemple[
   Une ligne de `fct_contrat` :
@@ -142,10 +147,48 @@
   text(size: 9pt)[oct.–nov. 2026], text(size: 9pt)[9214-2025 Québec inc.], text(size: 9pt)[(10 chiffres)], text(size: 9pt)[49 M\$], text(size: 9pt)[oui])
 ]
 
+== Décisions à prendre
+
 #decision(
-  "dbt Core (local) ou dbt Cloud ?",
+  "1. dbt Core (local) ou dbt Cloud ?",
   [*dbt Core.* Gratuit, tout le code est dans le repo, lancé par GitHub Actions après l'ingestion.],
   [dbt Cloud. Interface pratique, mais le plan gratuit est limité et le travail est moins visible dans le repo.],
+)
+
+#decision(
+  "2. avec quel rôle Snowflake dbt roule-t-il ?",
+  [*Nouveau rôle `VEILLE_GOUV_TRANSFORMER`* : lit `RAW`, crée et remplace dans `STAGING` et `MARTS`. Le chargeur garde ses droits minimaux (lecture + insertion dans `RAW`, rien d'autre).],
+  [Réutiliser `VEILLE_GOUV_LOADER`. Un rôle de moins, mais le chargeur pourrait alors supprimer des tables : on perd la garantie « RAW intouchable ».],
+)
+
+#decision(
+  "3. quand dbt roule-t-il ?",
+  [*Dans le workflow `seao_sync`, juste après le chargement* (et à la fin de `/req-update`). Les tables sont à jour dès que les données arrivent.],
+  [Cron séparé (ex. chaque jour). Plus simple à lire, mais roule souvent pour rien et peut passer avant la fin d'un chargement.],
+)
+
+#decision(
+  "4. vues ou tables ?",
+  [*`STAGING` en vues, `MARTS` en tables.* Le staging ne coûte rien à stocker et suit `RAW` ; les marts sont lus souvent, donc calculés une fois par run.],
+  [Tout en tables. Lectures plus rapides partout, mais chaque `dbt build` recalcule tout le staging (SEAO grossit chaque semaine).],
+)
+
+#decision(
+  "5. quels snapshots REQ dans le staging ?",
+  [*Le dernier seulement.* « Une ligne = une entreprise » ; l'historique reste dans `RAW` si on en a besoin plus tard.],
+  [Tous les snapshots (avec `snapshot_date`). Permet « depuis quand ce nom ? », mais multiplie les lignes et complique chaque jointure.],
+)
+
+#decision(
+  "6. SOURCE_HEALTH : rester en vue SQL ou passer dans dbt ?",
+  [*Rester en vue SQL* (`sql/05_source_health.sql`). La surveillance de l'ingestion ne doit pas dépendre de dbt : si dbt plante, on veut quand même voir les retards.],
+  [La passer en modèle dbt. Lignage complet et tests dbt, mais un dbt en panne aveugle aussi la surveillance.],
+)
+
+#decision(
+  "7. staging lobby maintenant ou à l'étape 4 ?",
+  [*Étape 4* (4.1). Les échantillons (tables `_SIM`) n'ont ni NEQ ni institutions visées : un staging bâti dessus serait à refaire avec les vraies données.],
+  [Maintenant, sur les tables `_SIM`. Avance le travail, mais sur 10 mandats et des champs encore incertains.],
 )
 
 #valider
@@ -155,7 +198,7 @@
 *But :* une organisation réelle = une seule fiche. C'est la métrique du portfolio contre The Public Ledger.
 
 #taches(
-  tache("3.1 Liens par NEQ", "2 h", [SEAO × REQ × RENA joints par NEQ (cas simples, environ 91 %)]),
+  tache("3.1 Liens par NEQ", "2 h", [SEAO × REQ joints par NEQ (cas simples, environ 91 %)]),
   tache("3.2 Repli par nom", "4 h", [Noms normalisés (« inc. », accents) + similarité dans Snowflake (`JAROWINKLER_SIMILARITY`)]),
   tache("3.3 Arbitrage LLM", "3 h", [Paires ambiguës seulement → LLM Azure, réponse structurée oui/non + raison]),
   tache("3.4 File de révision", "2 h", [Table des cas incertains, avec score et provenance]),
