@@ -1,6 +1,6 @@
 # Source : Carrefour Lobby Québec (registre des lobbyistes)
 
-Statut : exploration initiale, aucun code écrit. Toutes les observations techniques ci-dessous ont été **vérifiées** le 2026-10-06 par appels `curl`/`WebFetch` directs (voir commandes citées). Les points non vérifiés sont marqués **[hypothèse]**.
+Statut : chargement RAW écrit et testable en simulation (voir « Ingestion ») ; API non appelée en attendant l'autorisation. Toutes les observations techniques ci-dessous ont été **vérifiées** le 2026-10-06 par appels `curl`/`WebFetch` directs (voir commandes citées). Les points non vérifiés sont marqués **[hypothèse]**.
 
 ## 1. Accès, mise à jour, historique, licence
 
@@ -90,6 +90,35 @@ Catalogue `/ed/catalogs/institutions` (référentiel séparé) : `institutionId`
   1. Contacter Lobbyisme Québec pour clarifier si l'usage prévu (veille B2B avec revente d'accès) requiert une autorisation sous l'art. 3.3, avant d'investir dans le pipeline.
   2. En parallèle, résoudre l'endpoint `getmandate` via capture réseau pour confirmer la présence du NEQ et des titulaires de charge publique — ceci déterminera si le NEQ est réellement exploitable pour la liaison REQ sans fuzzy matching.
   3. Si autorisé, ingestion via l'API JSON interne (pas de scraping HTML) avec journalisation standard (statut, nb de lignes, fraîcheur) comme prévu dans les principes d'architecture du projet.
+
+## Ingestion (RAW)
+
+Construit sans appeler l'API : `scripts/clq_sync.py` lit des réponses enregistrées et les traite comme le snapshot du jour.
+
+- **Lecteurs** : `--from-files <dossier>` (fait) ; `--api` = `read_api()`, qui lève `NotImplementedError` ; sa docstring décrit ce qu'il doit renvoyer (même forme que les fichiers).
+- **Fichiers** : 1 réponse = 1 NDJSON (1 enregistrement par ligne, JSON tel que reçu) → gzip → `PUT` dans `@CLQ_FILES/clq/<date UTC>/` → `COPY INTO` → `INGESTION_LOG`, tout dans une transaction. Un snapshot déjà chargé ce jour-là → `SKIPPED`.
+- **Tables** : `mandates/recent` et `search` → `RAW.CLQ_MANDATES` (colonne `endpoint`) ; catalogue → `RAW.CLQ_INSTITUTIONS`. Pas d'unification des champs (`clientDisplayName` vs `enterpriseName`, `displayNumber` vs `declarationNo`…) : étape 2.
+- **`source_modified_utc`** = heure de l'appel (simulation : date de modification du fichier).
+- **Simulation** : `--from-files` écrit dans les vraies tables, sous `clq_sim/<date>/`, avec `source = CLQ_SIM`. Le compte de service ne peut pas supprimer (RAW immuable) : les lignes d'échantillon sont retirées une seule fois, par l'admin, avant le premier vrai chargement (étape 3 ci-dessous). `CLQ_SIM` n'a pas de ligne de cadence dans `SOURCE_HEALTH`, donc ni retard ni carte dans `app/health.py`.
+
+Lancer la simulation :
+
+```bash
+snow sql -f sql/07_clq.sql                      # une fois, connexion admin
+uv run scripts/clq_sync.py --from-files data/samples/lobby --dry-run   # sans Snowflake
+since=$(date -u +%Y-%m-%dT%H:%M:%S)
+uv run scripts/clq_sync.py --from-files data/samples/lobby
+uv run scripts/ingestion_checks.py --source CLQ_SIM --since "$since"
+```
+
+Activation une fois l'autorisation écrite obtenue :
+
+1. Écrire `read_api()` dans `scripts/clq_sync.py` (identifiants et limites prévus par l'autorisation, pas la clé du site) ; tester `uv run scripts/clq_sync.py --api --dry-run`.
+2. Décommenter `('CLQ', 1, 3)` dans `sql/05_source_health.sql`, puis `snow sql -f sql/05_source_health.sql` (admin).
+3. Vider la simulation (admin) : `TRUNCATE TABLE RAW.CLQ_MANDATES; TRUNCATE TABLE RAW.CLQ_INSTITUTIONS;` et retirer `CLQ_SIM` de `RAW_TABLES` dans `scripts/ingestion_checks.py`. Les lignes `CLQ_SIM` de `INGESTION_LOG` restent (historique). Puis premier vrai chargement : `uv run scripts/clq_sync.py --api`, puis `uv run scripts/ingestion_checks.py --source CLQ --since <début>`.
+4. `.github/workflows/clq_sync.yml` : décommenter le `schedule`, créer la variable de dépôt `CLQ_AUTHORIZED=true` (`gh variable set CLQ_AUTHORIZED --body true`).
+5. Schéma `docs/architecture/clq.R` : `access` et zone `gha` en trait plein (`planned = FALSE`), re-rendre ; mettre à jour ce statut.
+6. Optionnel (admin) : `REMOVE @RAW.CLQ_FILES/clq_sim/;`.
 
 ## Échantillon
 

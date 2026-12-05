@@ -49,11 +49,14 @@ def check_schema(cur, since, sources):
     cur.execute(
         """
         WITH ok AS (
-          -- REQ loads 6 different CSV per snapshot: compare each file with the same file of the previous snapshot
+          -- REQ (6 CSV) and CLQ (one file per endpoint/page) load several files per snapshot:
+          -- compare each file with the same kind of file of the previous snapshot
           SELECT source, file_name, schema_hash, loaded_at_utc,
                  LAG(schema_hash) OVER (PARTITION BY source, series ORDER BY source_modified_utc, loaded_at_utc) AS prev_hash,
                  LAG(file_name)   OVER (PARTITION BY source, series ORDER BY source_modified_utc, loaded_at_utc) AS prev_file
-          FROM (SELECT *, IFF(source = 'REQ', REGEXP_SUBSTR(file_name, '[^/]+$'), '') AS series
+          FROM (SELECT *, CASE WHEN source = 'REQ' THEN REGEXP_SUBSTR(file_name, '[^/]+$')
+                                WHEN source LIKE 'CLQ%%' THEN REGEXP_SUBSTR(file_name, 'mandates_recent|search_[^/.]+|institutions')
+                                ELSE '' END AS series
                 FROM INGESTION_LOG WHERE status = 'OK')
         )
         SELECT source, file_name, prev_file FROM ok
@@ -70,6 +73,8 @@ RAW_TABLES = {
     "SEAO": ["SEAO_WEEKLY"],
     "REQ": ["REQ_COMPANY", "REQ_NAME", "REQ_ESTABLISHMENT", "REQ_MERGER_SPLIT",
             "REQ_CONTINUATION_TRANSFORMATION", "REQ_CODE_VALUE"],
+    "CLQ": ["CLQ_MANDATES", "CLQ_INSTITUTIONS"],
+    "CLQ_SIM": ["CLQ_MANDATES", "CLQ_INSTITUTIONS"],  # simulated loads; remove once the tables are truncated (activation)
 }
 
 
@@ -77,6 +82,10 @@ def check_reconcile(cur, sources):
     problems = []
     for source, tables in RAW_TABLES.items():
         if sources and source not in sources:
+            continue
+        # A source never loaded may not have its tables yet (CLQ before sql/07_clq.sql is applied)
+        cur.execute("SELECT COUNT(*) FROM INGESTION_LOG WHERE source = %s AND status = 'OK'", (source,))
+        if not cur.fetchone()[0]:
             continue
         loaded_sql = " UNION ALL ".join(f"SELECT file_name, COUNT(*) AS n FROM {t} GROUP BY 1" for t in tables)
         cur.execute(

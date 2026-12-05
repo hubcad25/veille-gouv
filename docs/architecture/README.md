@@ -34,9 +34,19 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
 | Issue « REQ à jour : lancer /req-update » | GitHub | 1 issue ouverte à la fois (commentée ensuite) quand la ligne REQ est `LATE` | ligne REQ de `SOURCE_HEALTH` | `scripts/req_monitor.py`, workflow `req_monitor.yml` chaque jour ; fermée par `/req-update` |
 
-## Carrefour Lobby (prévu, en attente d'autorisation)
+## Carrefour Lobby (RAW prêt en simulation, API en attente d'autorisation)
 
 ![Flux Carrefour Lobby](clq.png)
+
+RAW écrit et testable en simulation ; l'accès à l'API reste prévu (conditions d'utilisation, art. 3.3). Tables créées le 2026-12-05 (`sql/07_clq.sql`), chargées avec les échantillons.
+
+| Objet | Schéma | 1 ligne = … | Fabriqué à partir de | Par / quand |
+|---|---|---|---|---|
+| `CLQ_FILES` | RAW | pas une table : 1 fichier NDJSON compressé par réponse d'API (`clq/<date>/mandates_recent_001.ndjson.gz`, `institutions.ndjson.gz`…), gardés pour toujours ; simulation sous `clq_sim/<date>/` | réponses de l'API, JSON tel que reçu | `scripts/clq_sync.py`, GitHub Actions chaque jour (désactivé tant que non autorisé) |
+| `CLQ_MANDATES` | RAW | 1 mandat (une version, ex. `2600799v2`) en JSON brut + `endpoint` (`mandates/recent` ou `search`) + `snapshot_date` | `results` de `/mandates/recent`, `items` de `/search` ; noms de champs **différents** selon l'endpoint, unifiés en étape 2 | `clq_sync.py --api` ; d'ici là, échantillons via `--from-files` (`source = CLQ_SIM`), vidés à l'activation |
+| `CLQ_INSTITUTIONS` | RAW | 1 institution du catalogue (JSON brut) + `snapshot_date` | `/ed/catalogs/institutions` | `clq_sync.py --api` ; d'ici là, échantillons via `--from-files` (`source = CLQ_SIM`), vidés à l'activation |
+| `INGESTION_LOG` | RAW | 1 ligne par fichier, `source = CLQ` (ou `CLQ_SIM` en simulation), même transaction que les `COPY` | chaque exécution de `clq_sync.py` | `clq_sync.py` |
+| `SOURCE_HEALTH` (ligne CLQ) | MARTS | cadence 1 jour, alerte après 3 ; ligne **commentée** jusqu'à l'activation ; `CLQ_SIM` n'y figure jamais | `INGESTION_LOG` | vue SQL `sql/05_source_health.sql` |
 
 ## Vocabulaire
 

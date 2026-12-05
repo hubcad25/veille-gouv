@@ -3,6 +3,9 @@
 -- A "load" is one file (SEAO) or one snapshot of several files (REQ: req/<date>/, 6 CSV).
 -- REQ is reloaded on demand: LATE when the snapshot is older than alert_after_days OR when more
 -- than 2 % of recent SEAO supplier NEQs are missing from it (unknown_neq_pct, 1.5a).
+-- CLQ (Carrefour Lobby): daily snapshot clq/<date>/ (several files). Its cadence row is commented
+-- out until the API is authorized (otherwise CLQ shows LATE forever); simulated loads use
+-- source = CLQ_SIM, deliberately absent from the cadence list. Activation: docs/sources/lobby.md.
 -- Becomes a dbt model at étape 2 (with dbt run/test results added).
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE VEILLE_GOUV_WH;
@@ -10,10 +13,11 @@ USE WAREHOUSE VEILLE_GOUV_WH;
 CREATE OR REPLACE VIEW VEILLE_GOUV.MARTS.SOURCE_HEALTH AS
 WITH cadence (source, expected_days, alert_after_days) AS (
   SELECT * FROM VALUES ('SEAO', 7, 10), ('REQ', 30, 90)
+  -- , ('CLQ', 1, 3)  -- activate once the Carrefour Lobby API is authorized
 ),
 loads AS (
   SELECT source,
-         IFF(source = 'REQ', REGEXP_SUBSTR(file_name, '^req/[0-9-]+/'), file_name) AS file_name,
+         IFF(source IN ('REQ', 'CLQ'), REGEXP_SUBSTR(file_name, '^[a-z]+/[0-9-]+/'), file_name) AS file_name,
          MAX(loaded_at_utc) AS loaded_at_utc,
          MAX(source_modified_utc) AS source_modified_utc,
          SUM(row_count) AS row_count,

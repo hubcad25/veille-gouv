@@ -16,3 +16,4 @@ Infrastructure Snowflake, rejouable de zéro.
 | `04_loader_role.sql` | rôle et compte de service des scripts |
 | `05_source_health.sql` | vue `MARTS.SOURCE_HEALTH` |
 | `06_req.sql` | REQ : format CSV, stage `REQ_FILES`, 6 tables `REQ_*` |
+| `07_clq.sql` | Carrefour Lobby : format JSON, stage `CLQ_FILES`, tables `CLQ_MANDATES`, `CLQ_INSTITUTIONS` (simulation : `source = CLQ_SIM`) |

@@ -1,0 +1,63 @@
+# Daily Carrefour Lobby (CLQ) sync. DISABLED: the API is not authorized yet (terms of use art. 3.3).
+# Until then the job refuses to run (CLQ_AUTHORIZED guard) and there is no schedule.
+# Activation (docs/sources/lobby.md, « Ingestion ») : implement read_api() in scripts/clq_sync.py,
+# uncomment the schedule below and set the repository variable CLQ_AUTHORIZED=true.
+name: CLQ sync
+
+on:
+  # schedule:
+  #   - cron: "0 11 * * *"  # 6h/7h Montréal, daily
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: clq-sync
+
+jobs:
+  sync:
+    if: vars.CLQ_AUTHORIZED == 'true'
+    runs-on: ubuntu-latest
+    environment: snowflake
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Run start
+        id: start
+        run: echo "since=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_OUTPUT"
+      - name: Write Snowflake key
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/loader_rsa_key.p8"
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/loader_rsa_key.p8"
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Sync
+        run: uv run scripts/clq_sync.py --api
+        env:
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      - name: Checks
+        if: ${{ !cancelled() }}
+        shell: bash
+        run: uv run scripts/ingestion_checks.py --source CLQ --since "${{ steps.start.outputs.since }}" | tee "$RUNNER_TEMP/checks.txt"
+        env:
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      # One open issue per workflow, labelled "pipeline": created on first failure, commented after
+      - name: Alert
+        if: failure()
+        run: |
+          title="Pipeline en échec : $GITHUB_WORKFLOW"
+          body="$(printf 'Run : %s\n\n```\n%s\n```' "$RUN_URL" "$(cat "$RUNNER_TEMP/checks.txt" 2>/dev/null || echo 'Sync failed before checks, see run log.')")"
+          gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
+          issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --label pipeline --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
