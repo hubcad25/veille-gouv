@@ -24,16 +24,19 @@ Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloqu
 2. **Télécharger dans Chrome**
    1. `tabs_context_mcp` (createIfEmpty), puis naviguer vers
       `https://www.donneesquebec.ca/recherche/dataset/registre-des-entreprises`.
-   2. Ouvrir la ressource « Registre des entreprises » (ZIP), puis cliquer **Télécharger**.
+   2. Ouvrir la ressource « Registre des entreprises » (ZIP), directement :
+      `https://www.donneesquebec.ca/recherche/dataset/registre-des-entreprises/resource/eac1b5f1-d8c0-4690-9c51-316d44ed9d94`,
+      puis cliquer **Télécharger** (environ 15 s ; le fichier s'appelle `JeuDonnees.zip`, ou `JeuDonnees (1).zip` s'il existe déjà).
    3. Capture d'écran : si une vérification Cloudflare s'affiche, appliquer la règle ci-dessus.
    4. Attendre la fin dans `~/Downloads` (plus de fichier `*.crdownload`, un nouveau `.zip` d'environ 270 Mo) :
       ```bash
       until ! ls ~/Downloads/*.crdownload >/dev/null 2>&1; do sleep 10; done; ls -t ~/Downloads/*.zip | head -1
       ```
-   5. Vérifier le ZIP : `unzip -l <zip>` doit lister les 6 CSV (Entreprise, Nom, Etablissement, FusionScission, ContinuationTransformation, DomaineValeur).
+   5. Vérifier le ZIP : `unzip -l <zip>` doit lister les 6 CSV : `Entreprise.csv`, `Nom.csv`, `Etablissements.csv`, `FusionScissions.csv`, `ContinuationsTransformations.csv`, `DomaineValeur.csv`.
 
 3. **Charger** : `uv run scripts/req_load.py <zip> --source-modified <last_modified de l'étape 1>`
-   (créé par 1.5a ; un seul snapshot, les 6 CSV en une transaction, journal dans INGESTION_LOG).
+   (un seul snapshot, les 6 CSV en une transaction, journal dans INGESTION_LOG ; environ 6 min).
+   `SKIPPED` = ce snapshot est déjà chargé : normal si le Registraire n'a rien publié de nouveau.
 
 4. **Contrôler** : `uv run scripts/ingestion_checks.py --since <heure UTC du début de l'étape 3>` doit tout passer.
 
@@ -43,6 +46,6 @@ Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloqu
      | xargs -r -I{} gh issue close {} -c "Snapshot REQ chargé par /req-update."
    ```
 
-6. **Ranger** : supprimer le ZIP de `~/Downloads` (il est conservé compressé dans le stage `REQ_FILES`), fermer les onglets.
+6. **Ranger** : mettre les ZIP `~/Downloads/JeuDonnees*.zip` à la corbeille (`gio trash`) ; les CSV sont conservés compressés dans le stage `REQ_FILES`. Fermer les onglets.
 
 7. **Rapport** (court) : date du snapshot, lignes par table, contrôles OK ou non, issue fermée.
