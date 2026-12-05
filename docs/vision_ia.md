@@ -11,9 +11,12 @@ Statut : vision, rien de construit (2026-12-04).
 - **Serveur MCP distant et public** : le citoyen colle une URL comme connecteur dans son IA.
 - **Pas d'API REST publique** ni de Snowflake Data Sharing : personne n'en a besoin.
 - **Pas de requêtes live dans Snowflake** : chaque appel réveillerait un warehouse, donc coûterait de l'argent.
-  - Un job de nuit exporte les `MARTS` en Parquet.
-  - Le MCP (FastMCP en Python) interroge ces Parquet avec DuckDB.
-- **Hébergement** : une seule petite VM (~5 $/mois, région Toronto : Fly.io ou DigitalOcean) qui sert le site et le MCP.
+  - Un job de nuit pousse les `MARTS` dans Cloudflare D1 (SQLite).
+  - Le MCP tourne sur Cloudflare Workers (TypeScript, MCP distant supporté nativement) et interroge D1.
+- **Hébergement : 0 $**, offre gratuite Cloudflare (D1 : 5 Go ; Workers : 100 000 requêtes/jour, pas de mise en veille).
+  - Contrainte : le MCP s'écrit en TypeScript, pas en Python.
+  - Si on dépasse les quotas : Workers payant (~5 $ US/mois).
+- Alternatives écartées : VM à ~5 $/mois (Fly.io, DigitalOcean), Hugging Face Spaces + Gradio (gratuit, Python, mais mise en veille après 48 h), Oracle Cloud Always Free (carte de crédit, comptes inactifs supprimés).
 - **Pour les IA qui naviguent sans connecteur** : un `llms.txt` et des pages entité propres, avec une URL stable par NEQ ou par ministère.
 
 ## Questions cibles d'un citoyen
