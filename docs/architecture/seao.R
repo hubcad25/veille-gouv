@@ -30,7 +30,7 @@ nodes <- tribble(
   "versions", 14.0, 2.0,  3.4, 1.1,  "stg_seao__versions",       "1 ligne = 1 version\n(historique)",           "white",   "#334155", TRUE,
   "contrats", 14.0, 4.3,  3.4, 1.1,  "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", TRUE,
   "fourn",    14.0, 5.9,  3.4, 1.0,  "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nnom, NEQ, adresse",  "white",   "#334155", TRUE,
-  "autres",   14.0, 7.3,  3.4, 0.9,  "stg_req__*, stg_rena__*",  "autres sources (1.5, 1.6)",                  "white",   "#94a3b8", TRUE,
+  "autres",   14.0, 7.3,  3.4, 0.9,  "stg_req__*, stg_rena__*",  "autres sources",                  "white",   "#94a3b8", TRUE,
   "health",   14.0, 9.4,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
   "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "qui, quoi, combien,\ngré à gré oui/non",      "white",   "#334155", TRUE,
   "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, RENA, lobby", "white", "#334155", TRUE,

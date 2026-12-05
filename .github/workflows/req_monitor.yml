@@ -1,0 +1,59 @@
+# Daily REQ monitor. REQ is reloaded on demand (Cloudflare blocks scripted downloads): when
+# MARTS.SOURCE_HEALTH marks REQ as LATE (unknown SEAO NEQs > 2 % or snapshot > 90 days), open an
+# issue asking to run /req-update, or comment on the open one. Nothing happens when REQ is OK.
+name: REQ monitor
+
+on:
+  schedule:
+    - cron: "30 13 * * *"  # 8h30/9h30 Montréal
+  workflow_dispatch:
+    inputs:
+      simulate:
+        description: "Force the 'refresh needed' path (tests the issue)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+concurrency:
+  group: req-monitor
+
+jobs:
+  monitor:
+    runs-on: ubuntu-latest
+    environment: snowflake
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Write Snowflake key
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/loader_rsa_key.p8"
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/loader_rsa_key.p8"
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Check REQ health
+        id: check
+        run: uv run scripts/req_monitor.py --output "$GITHUB_OUTPUT" ${SIMULATE:+--simulate}
+        env:
+          SIMULATE: ${{ inputs.simulate && '1' || '' }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      # One open issue at a time; /req-update closes it (searches "REQ in:title", label pipeline)
+      - name: Open or update issue
+        if: steps.check.outputs.refresh == 'true'
+        run: |
+          title="REQ à jour : lancer /req-update"
+          gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
+          issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$BODY"
+          else
+            gh issue create --title "$title" --label pipeline --body "$BODY"
+          fi
+        env:
+          BODY: ${{ steps.check.outputs.body }}
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}

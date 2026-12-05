@@ -16,7 +16,7 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `stg_seao__fournisseurs` | STAGING | 1 fournisseur : nom, NEQ, adresse | `SEAO_WEEKLY` (`parties` au rôle `supplier`) | dbt, étape 2 |
 | `fct_contrat` | MARTS | 1 contrat : qui, quoi, combien, gré à gré oui/non | `stg_seao__contrats` | dbt, étape 2 |
 | `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + RENA + lobby | dbt, étapes 2–3 |
-| `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` (1.9) ; modèle dbt à l'étape 2 |
+| `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` ; modèle dbt à l'étape 2 |
 
 ## REQ
 
@@ -32,6 +32,7 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `REQ_CONTINUATION_TRANSFORMATION` | RAW | 1 changement de régime juridique | `ContinuationsTransformations.csv` | `req_load.py` |
 | `REQ_CODE_VALUE` | RAW | 1 code → libellé (référence des champs codés) | `DomaineValeur.csv` | `req_load.py` |
 | `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
+| Issue « REQ à jour : lancer /req-update » | GitHub | 1 issue ouverte à la fois (commentée ensuite) quand la ligne REQ est `LATE` | ligne REQ de `SOURCE_HEALTH` | `scripts/req_monitor.py`, workflow `req_monitor.yml` chaque jour ; fermée par `/req-update` |
 
 ## Vocabulaire
 
@@ -47,6 +48,7 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 - **Un schéma par flux** (une source ou un pipeline), plus une vue d'ensemble quand il y en aura plusieurs.
 - **Mis à jour dans le même commit** que le changement de pipeline ou de table (définition de terminé, `docs/decisions.md`).
 - **Le schéma montre exactement ce qui existe et ce qui est prévu.** Tout ce qui est construit (table, script, vue, tableau de bord) y figure, avec ses flux réels.
+- **Pas de numéros d'issue** (1.5b, 1.9…) : un schéma décrit le système, pas le backlog ; les noms sont ceux des fichiers et des objets réels.
 - **Trait plein = construit, pointillé = prévu**, et rien d'autre : le style ne sert pas à nuancer. Pour une boîte ou un cadre, la colonne `planned` le décide ; pour une flèche, il est calculé (pointillé dès qu'un des deux bouts est prévu), donc on ne le règle jamais à la main.
 - **Vérifier l'image** après chaque rendu : rien ne se chevauche, chaque flèche a sa pointe.
 - **Une flèche suit les données** (de là où elles sont vers là où elles vont), pas « qui appelle qui ». Les étiquettes se lisent dans le sens de la flèche (« lu par », « COPY INTO »).

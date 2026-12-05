@@ -12,7 +12,8 @@
   normal:
   SEAO republishes the same release id with updated content.
 
-Usage : uv run scripts/ingestion_checks.py --since 2026-12-04T14:00:00
+Usage : uv run scripts/ingestion_checks.py --since 2026-12-04T14:00:00 [--source SEAO]
+--source restricts the checks to some sources (a stale REQ must not fail the SEAO pipeline).
 """
 
 import argparse
@@ -20,14 +21,22 @@ import sys
 
 import sf
 
-def check_freshness(cur):
+def source_filter(sources):
+    """SQL fragment and params restricting a query to the selected sources (all when None)."""
+    if not sources:
+        return "TRUE", ()
+    return f"source IN ({', '.join(['%s'] * len(sources))})", tuple(sources)
+
+
+def check_freshness(cur, sources):
     # Thresholds live in MARTS.SOURCE_HEALTH (single definition of each source's cadence)
     cur.execute(
         """
         SELECT source, last_source_modified_utc, days_since_last_source_file, alert_after_days, unknown_neq_pct
         FROM VEILLE_GOUV.MARTS.SOURCE_HEALTH
-        WHERE is_late
-        """
+        WHERE is_late AND {}
+        """.format(source_filter(sources)[0]),
+        source_filter(sources)[1],
     )
     return [
         f"{s}: latest file published {m} ({d} days ago, expected ≤ {a})"
@@ -36,7 +45,7 @@ def check_freshness(cur):
     ]
 
 
-def check_schema(cur, since):
+def check_schema(cur, since, sources):
     cur.execute(
         """
         WITH ok AS (
@@ -48,10 +57,10 @@ def check_schema(cur, since):
                 FROM INGESTION_LOG WHERE status = 'OK')
         )
         SELECT source, file_name, prev_file FROM ok
-        WHERE loaded_at_utc >= %s AND prev_hash IS NOT NULL AND schema_hash <> prev_hash
+        WHERE loaded_at_utc >= %s AND prev_hash IS NOT NULL AND schema_hash <> prev_hash AND {}
         ORDER BY source, file_name
-        """,
-        (since,),
+        """.format(source_filter(sources)[0]),
+        (since, *source_filter(sources)[1]),
     )
     return [f"{s}: schema changed in {f} (previous: {p})" for s, f, p in cur.fetchall()]
 
@@ -64,9 +73,11 @@ RAW_TABLES = {
 }
 
 
-def check_reconcile(cur):
+def check_reconcile(cur, sources):
     problems = []
     for source, tables in RAW_TABLES.items():
+        if sources and source not in sources:
+            continue
         loaded_sql = " UNION ALL ".join(f"SELECT file_name, COUNT(*) AS n FROM {t} GROUP BY 1" for t in tables)
         cur.execute(
             f"""
@@ -86,20 +97,23 @@ def check_reconcile(cur):
     return problems
 
 
-def check_double_loads(cur):
+def check_double_loads(cur, sources):
     # Two OK loads under the same staged file name: their rows can no longer be told apart.
     # Totals still match in check_reconcile, so this is what catches it (case of the 22
     # SEAO files republished under the same name and loaded in the same run).
     cur.execute(
         """
         SELECT source, file_name, COUNT(*) FROM INGESTION_LOG
-        WHERE status = 'OK' GROUP BY 1, 2 HAVING COUNT(*) > 1
-        """
+        WHERE status = 'OK' AND {} GROUP BY 1, 2 HAVING COUNT(*) > 1
+        """.format(source_filter(sources)[0]),
+        source_filter(sources)[1],
     )
     return [f"{s}: {f} loaded {n} times" for s, f, n in cur.fetchall()]
 
 
-def check_in_file_duplicates(cur, since):
+def check_in_file_duplicates(cur, since, sources):
+    if sources and "SEAO" not in sources:
+        return []
     # Only files loaded in this run: a past anomaly alerts once, not on every run
     cur.execute(
         """
@@ -117,17 +131,19 @@ def check_in_file_duplicates(cur, since):
 def main():
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--since", required=True, help="UTC timestamp: start of the sync run")
+    parser.add_argument("--source", action="append", help="restrict to these sources (repeatable or comma list)")
     parser.add_argument("--simulate-failure", action="store_true", help="fail on purpose (test alerting)")
     args = parser.parse_args()
+    sources = [x.strip().upper() for v in args.source or [] for x in v.split(",") if x.strip()] or None
 
     conn = sf.connect()
     cur = conn.cursor()
     problems = {
-        "freshness": check_freshness(cur),
-        "schema": check_schema(cur, args.since),
-        "reconcile": check_reconcile(cur),
-        "double loads": check_double_loads(cur),
-        "in-file duplicates": check_in_file_duplicates(cur, args.since),
+        "freshness": check_freshness(cur, sources),
+        "schema": check_schema(cur, args.since, sources),
+        "reconcile": check_reconcile(cur, sources),
+        "double loads": check_double_loads(cur, sources),
+        "in-file duplicates": check_in_file_duplicates(cur, args.since, sources),
     }
     conn.close()
     if args.simulate_failure:

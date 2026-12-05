@@ -47,7 +47,7 @@ jobs:
       - name: Checks
         if: ${{ !cancelled() }}
         shell: bash
-        run: uv run scripts/ingestion_checks.py --since "${{ steps.start.outputs.since }}" ${SIMULATE:+--simulate-failure} | tee "$RUNNER_TEMP/checks.txt"
+        run: uv run scripts/ingestion_checks.py --source SEAO --since "${{ steps.start.outputs.since }}" ${SIMULATE:+--simulate-failure} | tee "$RUNNER_TEMP/checks.txt"
         env:
           SIMULATE: ${{ inputs.simulate_failure && '1' || '' }}
           SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
