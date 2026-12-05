@@ -8,7 +8,7 @@ source(file.path(if (length(a <- grep("--file=", commandArgs(FALSE), value = TRU
 zones <- tribble(
   ~id,       ~title,                       ~subtitle,                              ~xmin, ~xmax, ~ymin, ~ymax, ~fill,     ~col,      ~planned,
   "src",     "Registraire (REQ)",          "source externe",                        0.2,   3.2,   1.3,   4.6,   "#f1f5f9", "#94a3b8", FALSE,
-  "local",   "/req-update",                "skill qui enchaîne ces étapes",         3.6,   7.0,   0.6,   7.6,   "#fefce8", "#ca8a04", TRUE,
+  "local",   "/req-update",                "skill qui enchaîne ces étapes",         3.6,   7.0,   0.6,   7.6,   "#fefce8", "#ca8a04", FALSE,
   "gha",     "GitHub Actions",             "chaque jour",                           3.6,   7.0,   8.0,  10.3,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",      "Snowflake · VEILLE_GOUV",    NA,                                      7.4,  19.5,  -0.25, 10.5,   NA,        "#0ea5e9", FALSE,
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5,  0.4,   8.0,   "#dcfce7", "#16a34a", FALSE,
