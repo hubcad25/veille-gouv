@@ -36,6 +36,26 @@ site de recherche interdisent la compilation/diffusion commerciale des résultat
 deux obstacles juridiques distincts du jeu de données lui-même, à faire trancher par un juriste avant
 construction — **risque principal identifié**.
 
+## 2 bis. Constaté au premier chargement (2026-12-04)
+
+Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer un vrai navigateur, bloque `curl`.
+
+| Fichier dans le ZIP | Taille | Lignes | Colonnes | Table RAW |
+|---|---|---|---|---|
+| `Entreprise.csv` | 651 Mo | 2 976 049 | 37 | `REQ_COMPANY` |
+| `Nom.csv` | 291 Mo | 4 680 989 | 7 | `REQ_NAME` |
+| `Etablissements.csv` | 36 Mo | 257 728 | 17 | `REQ_ESTABLISHMENT` |
+| `FusionScissions.csv` | 15 Mo | 134 079 | 10 | `REQ_MERGER_SPLIT` |
+| `ContinuationsTransformations.csv` | 1 Mo | 30 477 | 6 | `REQ_CONTINUATION_TRANSFORMATION` |
+| `DomaineValeur.csv` | 0,1 Mo | 1 587 | 3 | `REQ_CODE_VALUE` |
+
+- ZIP : `JeuDonnees.zip`, 270 Mo (pas 225 comme annoncé) ; ~1 Go décompressé. Fichiers datés du **2026-11-16** dans le ZIP alors que Données Québec indique une modification le **2026-12-02** : la date de publication suit l'extraction de ~2 semaines. `snapshot_date` = date des fichiers dans le ZIP.
+- Noms de fichiers au pluriel (`Etablissements`, `FusionScissions`, `ContinuationsTransformations`), sans accent, contrairement au guide.
+- UTF-8 **avec BOM**, séparateur virgule, guillemets doubles optionnels, en-tête sur 1 ligne, aucun saut de ligne dans les champs, nombre de colonnes constant. Les en-têtes correspondent au guide.
+- `Entreprise.csv` contient **toutes** les entreprises (2,98 M), radiées comprises, pas seulement les ~1 M actives : filtrer sur `COD_STAT_IMMAT` en staging.
+- Couverture : sur 5 362 NEQ de fournisseurs SEAO (contrats des 90 derniers jours), **6 seulement** (0,11 %) sont absents du snapshot ; 1 fournisseur sans NEQ. Le REQ suffit donc à relier presque tous les fournisseurs SEAO par NEQ.
+- Chargement : ~5 min 30 depuis un poste personnel (surtout l'envoi des fichiers vers le stage), entrepôt XS.
+
 ## 3. Schéma détaillé (6 fichiers CSV, séparateur `,`, encodage UTF-8)
 
 Source : guide d'utilisation officiel PDF (`in-5372025-11.pdf`, téléchargé avec succès depuis

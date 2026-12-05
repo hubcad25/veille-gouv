@@ -18,9 +18,20 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + RENA + lobby | dbt, étapes 2–3 |
 | `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` (1.9) ; modèle dbt à l'étape 2 |
 
-## REQ (prévu, 1.5)
+## REQ
 
 ![Flux REQ](req.png)
+
+| Objet | Schéma | 1 ligne = … | Fabriqué à partir de | Par / quand |
+|---|---|---|---|---|
+| `REQ_FILES` | RAW | pas une table : les 6 CSV compressés d'un snapshot (`req/<snapshot_date>/*.csv.gz`), gardés pour toujours | ZIP des données ouvertes, téléchargé dans Chrome | `scripts/req_load.py`, lancé par `/req-update` |
+| `REQ_COMPANY` | RAW | 1 entreprise (NEQ) d'un snapshot : statut, forme juridique, activité, adresse du siège (37 colonnes brutes) | `Entreprise.csv` | `req_load.py`, les 6 tables dans une seule transaction |
+| `REQ_NAME` | RAW | 1 nom (légal, autre nom, version anglaise) d'une entreprise, avec ses dates | `Nom.csv` | `req_load.py` |
+| `REQ_ESTABLISHMENT` | RAW | 1 établissement d'une entreprise : adresse, activité | `Etablissements.csv` | `req_load.py` |
+| `REQ_MERGER_SPLIT` | RAW | 1 lien de fusion ou scission entre deux NEQ | `FusionScissions.csv` | `req_load.py` |
+| `REQ_CONTINUATION_TRANSFORMATION` | RAW | 1 changement de régime juridique | `ContinuationsTransformations.csv` | `req_load.py` |
+| `REQ_CODE_VALUE` | RAW | 1 code → libellé (référence des champs codés) | `DomaineValeur.csv` | `req_load.py` |
+| `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
 
 ## Vocabulaire
 

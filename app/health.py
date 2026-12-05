@@ -51,12 +51,15 @@ def source_card(row, log):
               f"{row.last_row_count - row.avg_row_count_last_8:+,.0f} vs moy. 8 derniers".replace(",", " "),
               delta_color="off")
     c3.metric("Erreurs (30 j)", int(row.errors_last_30_days))
-    c4.metric("Fichiers chargés", len(log))
+    if pd.notna(getattr(row, "unknown_neq_pct", None)):  # REQ: reload when > 2 %
+        c4.metric("NEQ SEAO inconnus", f"{float(row.unknown_neq_pct):.2f} %", "recharger si > 2 %", delta_color="off")
+    else:
+        c4.metric("Fichiers chargés", len(log))
 
     st.caption(
         f"Dernier chargement : **{local(row.last_ok_loaded_at_utc):%Y-%m-%d %H:%M}** (heure de Montréal) · "
-        f"`{row.last_ok_file.split('/')[-1]}` · dernier changement de schéma : "
-        f"`{(row.last_schema_change_file or '—').split('/')[-1]}`"
+        f"`{row.last_ok_file.rstrip('/').split('/')[-1]}` · dernier changement de schéma : "
+        f"`{row.last_schema_change_file.split('/')[-1] if pd.notna(row.last_schema_change_file) else '—'}`"
     )
 
     # Freshness gauge: days since last file vs expected cadence and alert threshold

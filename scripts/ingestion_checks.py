@@ -24,13 +24,15 @@ def check_freshness(cur):
     # Thresholds live in MARTS.SOURCE_HEALTH (single definition of each source's cadence)
     cur.execute(
         """
-        SELECT source, last_source_modified_utc, days_since_last_source_file, alert_after_days
+        SELECT source, last_source_modified_utc, days_since_last_source_file, alert_after_days, unknown_neq_pct
         FROM VEILLE_GOUV.MARTS.SOURCE_HEALTH
         WHERE is_late
         """
     )
     return [
-        f"{s}: latest file published {m} ({d} days ago, expected ≤ {a})" for s, m, d, a in cur.fetchall()
+        f"{s}: latest file published {m} ({d} days ago, expected ≤ {a})"
+        + (f", {u} % of recent SEAO supplier NEQs unknown (≤ 2 %)" if u is not None else "")
+        for s, m, d, a, u in cur.fetchall()
     ]
 
 
@@ -38,10 +40,12 @@ def check_schema(cur, since):
     cur.execute(
         """
         WITH ok AS (
+          -- REQ loads 6 different CSV per snapshot: compare each file with the same file of the previous snapshot
           SELECT source, file_name, schema_hash, loaded_at_utc,
-                 LAG(schema_hash) OVER (PARTITION BY source ORDER BY source_modified_utc, loaded_at_utc) AS prev_hash,
-                 LAG(file_name)   OVER (PARTITION BY source ORDER BY source_modified_utc, loaded_at_utc) AS prev_file
-          FROM INGESTION_LOG WHERE status = 'OK'
+                 LAG(schema_hash) OVER (PARTITION BY source, series ORDER BY source_modified_utc, loaded_at_utc) AS prev_hash,
+                 LAG(file_name)   OVER (PARTITION BY source, series ORDER BY source_modified_utc, loaded_at_utc) AS prev_file
+          FROM (SELECT *, IFF(source = 'REQ', REGEXP_SUBSTR(file_name, '[^/]+$'), '') AS series
+                FROM INGESTION_LOG WHERE status = 'OK')
         )
         SELECT source, file_name, prev_file FROM ok
         WHERE loaded_at_utc >= %s AND prev_hash IS NOT NULL AND schema_hash <> prev_hash
@@ -52,21 +56,34 @@ def check_schema(cur, since):
     return [f"{s}: schema changed in {f} (previous: {p})" for s, f, p in cur.fetchall()]
 
 
+# Raw table(s) of each source; their file_name column matches INGESTION_LOG.file_name
+RAW_TABLES = {
+    "SEAO": ["SEAO_WEEKLY"],
+    "REQ": ["REQ_COMPANY", "REQ_NAME", "REQ_ESTABLISHMENT", "REQ_MERGER_SPLIT",
+            "REQ_CONTINUATION_TRANSFORMATION", "REQ_CODE_VALUE"],
+}
+
+
 def check_reconcile(cur):
-    cur.execute(
-        """
-        WITH logged AS (
-          SELECT file_name, SUM(row_count) AS logged FROM INGESTION_LOG
-          WHERE source = 'SEAO' AND status = 'OK' GROUP BY 1
-        ), loaded AS (
-          SELECT file_name, COUNT(*) AS loaded FROM SEAO_WEEKLY GROUP BY 1
+    problems = []
+    for source, tables in RAW_TABLES.items():
+        loaded_sql = " UNION ALL ".join(f"SELECT file_name, COUNT(*) AS n FROM {t} GROUP BY 1" for t in tables)
+        cur.execute(
+            f"""
+            WITH logged AS (
+              SELECT file_name, SUM(row_count) AS logged FROM INGESTION_LOG
+              WHERE source = %s AND status = 'OK' GROUP BY 1
+            ), loaded AS (
+              SELECT file_name, SUM(n) AS loaded FROM ({loaded_sql}) GROUP BY 1
+            )
+            SELECT COALESCE(g.file_name, l.file_name), g.logged, l.loaded
+            FROM logged g FULL OUTER JOIN loaded l ON g.file_name = l.file_name
+            WHERE g.logged IS DISTINCT FROM l.loaded
+            """,
+            (source,),
         )
-        SELECT COALESCE(g.file_name, l.file_name), g.logged, l.loaded
-        FROM logged g FULL OUTER JOIN loaded l ON g.file_name = l.file_name
-        WHERE g.logged IS DISTINCT FROM l.loaded
-        """
-    )
-    return [f"SEAO: {f} logged {g} rows, table has {l}" for f, g, l in cur.fetchall()]
+        problems += [f"{source}: {f} logged {g} rows, table has {l}" for f, g, l in cur.fetchall()]
+    return problems
 
 
 def check_double_loads(cur):

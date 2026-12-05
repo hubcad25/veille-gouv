@@ -5,7 +5,7 @@ description: Télécharge le ZIP des données ouvertes du Registre des entrepris
 
 # /req-update : nouveau snapshot REQ
 
-Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloque les scripts mais laisse passer un vrai navigateur. On passe donc par le Chrome de l'utilisateur (outils `mcp__claude-in-chrome__*`, voir le skill `claude-in-chrome`), avec l'utilisateur présent. Taper `/req-update` vaut accord pour télécharger ce fichier précis (ZIP du Registre des entreprises, environ 225 Mo, depuis le lien officiel de Données Québec).
+Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloque les scripts mais laisse passer un vrai navigateur. On passe donc par le Chrome de l'utilisateur (outils `mcp__claude-in-chrome__*`, voir le skill `claude-in-chrome`), avec l'utilisateur présent. Taper `/req-update` vaut accord pour télécharger ce fichier précis (ZIP du Registre des entreprises, environ 270 Mo, depuis le lien officiel de Données Québec).
 
 ## Règles
 - **Ne jamais contourner une vérification Cloudflare** (case à cocher, CAPTCHA, page « Vérification… »). Si elle apparaît : s'arrêter, demander à l'utilisateur de la passer lui-même dans l'onglet, puis reprendre.
@@ -26,7 +26,7 @@ Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloqu
       `https://www.donneesquebec.ca/recherche/dataset/registre-des-entreprises`.
    2. Ouvrir la ressource « Registre des entreprises » (ZIP), puis cliquer **Télécharger**.
    3. Capture d'écran : si une vérification Cloudflare s'affiche, appliquer la règle ci-dessus.
-   4. Attendre la fin dans `~/Downloads` (plus de fichier `*.crdownload`, un nouveau `.zip` d'environ 225 Mo) :
+   4. Attendre la fin dans `~/Downloads` (plus de fichier `*.crdownload`, un nouveau `.zip` d'environ 270 Mo) :
       ```bash
       until ! ls ~/Downloads/*.crdownload >/dev/null 2>&1; do sleep 10; done; ls -t ~/Downloads/*.zip | head -1
       ```
