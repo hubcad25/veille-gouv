@@ -34,6 +34,10 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
 | Issue « REQ à jour : lancer /req-update » | GitHub | 1 issue ouverte à la fois (commentée ensuite) quand la ligne REQ est `LATE` | ligne REQ de `SOURCE_HEALTH` | `scripts/req_monitor.py`, workflow `req_monitor.yml` chaque jour ; fermée par `/req-update` |
 
+## Carrefour Lobby (prévu, en attente d'autorisation)
+
+![Flux Carrefour Lobby](clq.png)
+
 ## Vocabulaire
 
 - **Stage** (Snowflake) : un dossier de fichiers, comme un disque ; on y dépose les JSON avant de les lire. D'où le nom `SEAO_FILES`.
