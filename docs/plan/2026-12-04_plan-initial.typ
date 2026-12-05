@@ -134,7 +134,7 @@
   tache("2.3 Staging REQ", "2 h", [`stg_req__entreprises`, `stg_req__noms` : dernier snapshot, codes traduits par `REQ_CODE_VALUE`]),
   tache("2.4 Tests", "1 h", [NEQ = 10 chiffres, montant ≥ 0, `ocid` unique dans `stg_seao__contrats`, NEQ fournisseur connu du REQ (avertissement)]),
   tache("2.5 Premiers marts", "2 h", [`fct_contrat` (qui, quoi, combien, gré à gré oui/non), `dim_organisation` par NEQ]),
-  tache("2.6 dbt automatique", "1 h", [`dbt build` dans GitHub Actions après `seao_sync` ; échec → issue « pipeline »]),
+  tache("2.6 dbt automatique", "1 h", [`dbt_build.yml` déclenché après chaque chargement réussi (`workflow_run`) ou à la main après `/req-update` ; échec → issue « pipeline »]),
 )
 
 #exemple[
@@ -147,45 +147,45 @@
   text(size: 9pt)[oct.–nov. 2026], text(size: 9pt)[9214-2025 Québec inc.], text(size: 9pt)[(10 chiffres)], text(size: 9pt)[49 M\$], text(size: 9pt)[oui])
 ]
 
-== Décisions à prendre
+== Décisions (prises le 2026-12-04)
 
-#decision(
+#decide(
   "1. dbt Core (local) ou dbt Cloud ?",
   [*dbt Core.* Gratuit, tout le code est dans le repo, lancé par GitHub Actions après l'ingestion.],
   [dbt Cloud. Interface pratique, mais le plan gratuit est limité et le travail est moins visible dans le repo.],
 )
 
-#decision(
+#decide(
   "2. avec quel rôle Snowflake dbt roule-t-il ?",
   [*Nouveau rôle `VEILLE_GOUV_TRANSFORMER`* : lit `RAW`, crée et remplace dans `STAGING` et `MARTS`. Le chargeur garde ses droits minimaux (lecture + insertion dans `RAW`, rien d'autre).],
   [Réutiliser `VEILLE_GOUV_LOADER`. Un rôle de moins, mais le chargeur pourrait alors supprimer des tables : on perd la garantie « RAW intouchable ».],
 )
 
-#decision(
+#decide(
   "3. quand dbt roule-t-il ?",
-  [*Dans le workflow `seao_sync`, juste après le chargement* (et à la fin de `/req-update`). Les tables sont à jour dès que les données arrivent.],
-  [Cron séparé (ex. chaque jour). Plus simple à lire, mais roule souvent pour rien et peut passer avant la fin d'un chargement.],
+  [*Workflow à part `dbt_build.yml`, déclenché par événement* : `workflow_run` quand `seao_sync` (puis `clq_sync`) réussit, `workflow_dispatch` à la fin de `/req-update`, `concurrency` pour ne jamais rouler deux fois en même temps. dbt passe après _toutes_ les sources ; ajouter une source = une ligne dans le déclencheur.],
+  [Dans `seao_sync` (ignore REQ et lobby, qui arrivent à d'autres rythmes). Cron séparé (roule souvent pour rien, peut passer avant la fin d'un chargement).],
 )
 
-#decision(
+#decide(
   "4. vues ou tables ?",
-  [*`STAGING` en vues, `MARTS` en tables.* Le staging ne coûte rien à stocker et suit `RAW` ; les marts sont lus souvent, donc calculés une fois par run.],
+  [*`STAGING` en vues, `MARTS` en tables.* L'app et le MCP ne lisent que les marts : calculés une fois par run, lus vite et souvent. Le staging ne coûte rien à stocker et suit `RAW`.],
   [Tout en tables. Lectures plus rapides partout, mais chaque `dbt build` recalcule tout le staging (SEAO grossit chaque semaine).],
 )
 
-#decision(
+#decide(
   "5. quels snapshots REQ dans le staging ?",
   [*Le dernier seulement.* « Une ligne = une entreprise » ; l'historique reste dans `RAW` si on en a besoin plus tard.],
   [Tous les snapshots (avec `snapshot_date`). Permet « depuis quand ce nom ? », mais multiplie les lignes et complique chaque jointure.],
 )
 
-#decision(
+#decide(
   "6. SOURCE_HEALTH : rester en vue SQL ou passer dans dbt ?",
   [*Rester en vue SQL* (`sql/05_source_health.sql`). La surveillance de l'ingestion ne doit pas dépendre de dbt : si dbt plante, on veut quand même voir les retards.],
   [La passer en modèle dbt. Lignage complet et tests dbt, mais un dbt en panne aveugle aussi la surveillance.],
 )
 
-#decision(
+#decide(
   "7. staging lobby maintenant ou à l'étape 4 ?",
   [*Étape 4* (4.1). Les échantillons (tables `_SIM`) n'ont ni NEQ ni institutions visées : un staging bâti dessus serait à refaire avec les vraies données.],
   [Maintenant, sur les tables `_SIM`. Avance le travail, mais sur 10 mandats et des champs encore incertains.],
