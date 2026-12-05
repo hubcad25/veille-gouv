@@ -33,9 +33,9 @@ nodes <- tribble(
   "ent",     14.0, 2.0,  3.4, 1.1,  "stg_req__entreprises",     "1 ligne = 1 NEQ\nsnapshot le plus récent",       "white",   "#334155", TRUE,
   "noms",    14.0, 3.9,  3.4, 1.1,  "stg_req__noms",            "noms et autres noms\n(relier SEAO, lobby)",     "white",   "#334155", TRUE,
   "etab",    14.0, 5.5,  3.4, 1.0,  "stg_req__etablissements",  "adresses, activité",                            "white",   "#334155", TRUE,
-  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__*, stg_rena__*", "autres sources",                                "white",   muted,     TRUE,
+  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__*, stg_clq__*", "autres sources",                                "white",   muted,     TRUE,
   "health",  14.0, 9.3,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "REQ : % NEQ SEAO inconnus\n(> 2 %) ou âge > 90 j", "white",   "#334155", FALSE,
-  "dim",     17.8, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, RENA, lobby", "white",   "#334155", TRUE,
+  "dim",     17.8, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, lobby", "white",   "#334155", TRUE,
   "app",     21.9, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n+ carte REQ",                    "white",   "#334155", FALSE
 )
 

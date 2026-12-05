@@ -27,11 +27,11 @@ Ne pas concurrencer The Public Ledger sur l'étendue des données : viser la pro
 |---|---|---|---|
 | SEAO | contrats, avis, modifications | données ouvertes, JSON hebdomadaire, CC-BY ; NEQ du fournisseur dans environ 91 % des cas | central |
 | REQ | entreprises, NEQ (pivot) | données ouvertes, CC BY-NC-SA, aux deux mois | central (démasquer les sociétés à numéro) |
-| RENA (Autorité des marchés publics) | entreprises non admissibles aux contrats publics | données ouvertes, mensuel | central (signal fort, croisé par NEQ avec SEAO) |
+| RENA (Autorité des marchés publics) | entreprises non admissibles aux contrats publics | données ouvertes, mensuel | **retiré le 2026-12-04** : un contrat à une entreprise inadmissible ne devrait pas arriver, donc peu de signal ; à réintégrer si un besoin apparaît |
 | Carrefour Lobby Québec | mandats de lobbying | pas de données ouvertes ; API interne derrière le site (clé publique changée depuis octobre, 401) ; conditions restrictives | central |
 | Communiqués du gouvernement | annonces, financements, ententes | à évaluer (quebec.ca, salles de presse) | pour fermer la chaîne lobbying → décision |
 | Assemblée nationale | projets de loi (étapes, dates), mandats de commissions (consultations), documents déposés, députés | données ouvertes CSV, en continu ; 42e et 43e législatures (702 projets de loi, 1 879 mandats de commissions) ; témoins et mémoires seulement sur les pages web | moyen : relié au lobbying par les numéros et titres de projets de loi cités dans les mandats |
 | Lobbying fédéral | enregistrements, communications mensuelles | données ouvertes ; 403 anti-robot par script | faible (surtout des multinationales, vise Ottawa) |
 | Élections Québec | contributions politiques (nom, municipalité, montant, parti) | CSV ouvert, toujours public au 2026-11-27 (code postal retiré par la loi 98) | plus tard : seulement pour enrichir les fiches de lobbyistes (dons plafonnés à environ 100 $, particuliers seulement) |
 
-Sources de départ : SEAO, REQ, RENA, Carrefour Lobby. Candidats par la suite : Gazette officielle, décrets, contrats de la Ville de Montréal, divulgation proactive.
+Sources de départ : SEAO, REQ, Carrefour Lobby. Candidats par la suite : Gazette officielle, décrets, contrats de la Ville de Montréal, divulgation proactive.

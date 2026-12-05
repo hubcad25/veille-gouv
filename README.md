@@ -10,7 +10,6 @@ La valeur est dans les **liens entre sources** : une même organisation suivie �
 |---|---|---|
 | SEAO | contrats publics, avis, modifications | NEQ du fournisseur |
 | Registre des entreprises (REQ) | entreprises, noms, établissements | NEQ |
-| RENA (AMP) | entreprises non admissibles aux contrats publics | NEQ |
 | Carrefour Lobby Québec | mandats de lobbying | nom, puis NEQ |
 | Assemblée nationale | projets de loi, mandats de commissions | numéro de projet de loi |
 
