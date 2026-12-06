@@ -6,7 +6,7 @@
 -- CLQ (Carrefour Lobby): daily snapshot clq/<date>/ (several files). Its cadence row is commented
 -- out until the API is authorized (otherwise CLQ shows LATE forever); simulated loads use
 -- source = CLQ_SIM, deliberately absent from the cadence list. Activation: docs/sources/lobby.md.
--- Becomes a dbt model at étape 2 (with dbt run/test results added).
+-- Stays a SQL view, outside dbt: a broken dbt must not hide ingestion delays (plan, decision 6).
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE VEILLE_GOUV_WH;
 

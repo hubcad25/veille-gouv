@@ -1,0 +1,13 @@
+# dbt/
+
+Transformations `RAW` → `STAGING` (vues) → `MARTS` (tables), dbt Core.
+
+- **Compte** : `VEILLE_GOUV_TRANSFORMER_SVC`, rôle `VEILLE_GOUV_TRANSFORMER` (`sql/08_transformer_role.sql`) : lit `RAW`, crée et remplace dans `STAGING` et `MARTS`. Clé : `~/.config/snowflake/transformer_rsa_key.p8` (ou `SNOWFLAKE_PRIVATE_KEY_FILE`).
+- **Schémas** : `STAGING` et `MARTS` tels quels (macro `generate_schema_name`), pas de préfixe `<target>_`.
+- **Sources** : `models/sources.yml` (SEAO, REQ). Lobby ajouté à l'étape 4.
+
+```bash
+cd dbt
+uv run dbt debug --profiles-dir .
+uv run dbt build --profiles-dir .
+```

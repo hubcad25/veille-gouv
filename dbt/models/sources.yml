@@ -1,0 +1,37 @@
+version: 2
+
+# RAW is loaded by scripts/ (VEILLE_GOUV_LOADER) and never modified; dbt only reads it.
+# Ingestion freshness lives in MARTS.SOURCE_HEALTH (SQL view, decision 6), not in dbt.
+# Carrefour Lobby (CLQ_*) is added with its staging at étape 4 (decision 7).
+sources:
+  - name: seao
+    database: VEILLE_GOUV
+    schema: RAW
+    tables:
+      - name: seao_weekly
+        identifier: SEAO_WEEKLY
+        description: "1 OCDS release (raw JSON) + source file + load time. Same (ocid, id) can reappear in later weekly files with different content."
+
+  - name: req
+    database: VEILLE_GOUV
+    schema: RAW
+    description: "Registre des entreprises du Québec, one snapshot per load (snapshot_date)."
+    tables:
+      - name: req_company
+        identifier: REQ_COMPANY
+        description: "1 company (NEQ) per snapshot."
+      - name: req_name
+        identifier: REQ_NAME
+        description: "1 name (legal, other, English) of a company, with its dates."
+      - name: req_establishment
+        identifier: REQ_ESTABLISHMENT
+        description: "1 establishment of a company."
+      - name: req_merger_split
+        identifier: REQ_MERGER_SPLIT
+        description: "1 merger or split link between two NEQs."
+      - name: req_continuation_transformation
+        identifier: REQ_CONTINUATION_TRANSFORMATION
+        description: "1 change of legal regime."
+      - name: req_code_value
+        identifier: REQ_CODE_VALUE
+        description: "1 code -> label (reference for coded fields)."

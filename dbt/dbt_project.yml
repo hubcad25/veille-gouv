@@ -1,0 +1,19 @@
+name: veille_gouv
+version: "1.0.0"
+profile: veille_gouv
+
+model-paths: ["models"]
+macro-paths: ["macros"]
+test-paths: ["tests"]
+
+clean-targets: ["target", "dbt_packages"]
+
+# Decision 4 (plan, 2026-12-04): STAGING in views, MARTS in tables
+models:
+  veille_gouv:
+    staging:
+      +schema: STAGING
+      +materialized: view
+    marts:
+      +schema: MARTS
+      +materialized: table

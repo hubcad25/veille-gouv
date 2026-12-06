@@ -1,0 +1,15 @@
+# Service user VEILLE_GOUV_TRANSFORMER_SVC, key pair (sql/08_transformer_role.sql).
+# Key path: ~/.config/snowflake/transformer_rsa_key.p8 locally, SNOWFLAKE_PRIVATE_KEY_FILE in CI.
+veille_gouv:
+  target: prod
+  outputs:
+    prod:
+      type: snowflake
+      account: "{{ env_var('SNOWFLAKE_ACCOUNT', 'HLIGEJL-JAB17909') }}"
+      user: "{{ env_var('SNOWFLAKE_USER', 'VEILLE_GOUV_TRANSFORMER_SVC') }}"
+      private_key_path: "{{ env_var('SNOWFLAKE_PRIVATE_KEY_FILE', env_var('HOME') ~ '/.config/snowflake/transformer_rsa_key.p8') }}"
+      role: VEILLE_GOUV_TRANSFORMER
+      warehouse: VEILLE_GOUV_WH
+      database: VEILLE_GOUV
+      schema: STAGING
+      threads: 4
