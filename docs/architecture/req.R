@@ -12,7 +12,7 @@ zones <- tribble(
   "gha",     "GitHub Actions",             "chaque jour",                           3.6,   7.0,   8.0,  10.3,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",      "Snowflake · VEILLE_GOUV",    NA,                                      7.4,  19.5,  -0.25, 10.5,   NA,        "#0ea5e9", FALSE,
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5,  0.4,   8.0,   "#dcfce7", "#16a34a", FALSE,
-  "staging", "STAGING",                    "nettoyé, typé · dbt · étape 2",         12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", TRUE,
+  "staging", "STAGING",                    "nettoyé, typé · dbt (vues)",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
   "marts",   "MARTS",                      "prêt à consulter · étape 2+",           16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", TRUE
 )
@@ -30,8 +30,8 @@ nodes <- tribble(
   "stage",   9.6,  2.0,  3.4, 1.1,  "REQ_FILES  (stage)",       "req/<date>/*.csv.gz\ngardés pour toujours",       "#fefce8", "#a16207", FALSE,
   "tables",  9.6,  4.4,  3.4, 1.6,  "6 tables REQ_*",           "COMPANY, NAME,\nESTABLISHMENT + 3 autres\n8,1 M lignes / snapshot", "white", "#334155", FALSE,
   "log",     9.6,  6.8,  3.4, 1.1,  "INGESTION_LOG  (table)",   "6 lignes par snapshot\n(source = REQ)",         "white",   "#334155", FALSE,
-  "ent",     14.0, 2.0,  3.4, 1.1,  "stg_req__entreprises",     "1 ligne = 1 NEQ\nsnapshot le plus récent",       "white",   "#334155", TRUE,
-  "noms",    14.0, 3.9,  3.4, 1.1,  "stg_req__noms",            "noms et autres noms\n(relier SEAO, lobby)",     "white",   "#334155", TRUE,
+  "ent",     14.0, 2.0,  3.4, 1.1,  "stg_req__entreprises",     "1 ligne = 1 NEQ\nsnapshot le plus récent",       "white",   "#334155", FALSE,
+  "noms",    14.0, 3.9,  3.4, 1.1,  "stg_req__noms",            "noms et autres noms\n(relier SEAO, lobby)",     "white",   "#334155", FALSE,
   "etab",    14.0, 5.5,  3.4, 1.0,  "stg_req__etablissements",  "adresses, activité",                            "white",   "#334155", TRUE,
   "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__*, stg_clq__*", "autres sources",                                "white",   muted,     TRUE,
   "health",  14.0, 9.3,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "REQ : % NEQ SEAO inconnus\n(> 2 %) ou âge > 90 j", "white",   "#334155", FALSE,

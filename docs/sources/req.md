@@ -56,6 +56,16 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - Couverture : sur 5 362 NEQ de fournisseurs SEAO (contrats des 90 derniers jours), **6 seulement** (0,11 %) sont absents du snapshot ; 1 fournisseur sans NEQ. Le REQ suffit donc à relier presque tous les fournisseurs SEAO par NEQ.
 - Chargement : ~5 min 30 depuis un poste personnel (surtout l'envoi des fichiers vers le stage), entrepôt XS.
 
+## 2 ter. Constaté au staging (2026-12-06, `stg_req__*`)
+
+- **Lignes décalées** : 2 lignes sur 7,6 M ont une colonne de moins après un champ qui finit par une virgule (`REQ_NAME` NEQ 2242128397 « INFO STATION C:, », `REQ_COMPANY` NEQ 3362746466, `OBJET_SOC` « …RÉNOVATIONS, »). Le reste de la ligne glisse d'une colonne à gauche (une date dans `TYP_NOM_ASSUJ`, une rue dans `ADR_DOMCL_ADR_DISP`). RAW reste tel quel ; le staging réaligne ces lignes (détectées par ces deux symptômes).
+- **Doublons exacts** dans `Nom.csv` : 172 lignes (232 NEQ ont le même nom en vigueur 2 ou 3 fois). Retirés par `DISTINCT`.
+- **Pas de nom légal pour les entreprises individuelles** (`IND`, 1 017 503 NEQ) : le nom de la personne est retiré des données ouvertes. Seul leur « autre nom » existe, et environ 228 000 n'en ont aucun. Donc `legal_name` est rempli pour 1,96 M NEQ et `display_name` (nom légal, sinon autre nom) pour 2,75 M sur 2,98 M.
+- **Statuts** : 1,09 M immatriculées (`IM`) ; le reste est radié (`RO`, `RD`, `RX`), non immatriculé (`NI`) ou en avis d'intention (`AI`). `is_active` = `IM`.
+- `IND_FAIL` (faillite) est vide pour 1,5 M NEQ : `is_bankrupt` reste nul, pas faux.
+- `INTVAL_EMPLO_QUE` a deux codes « Non déclaré » (`N` et `P`).
+- Tous les codes (`ACT_ECON`, `REGIM_JURI`, etc.) trouvent leur libellé dans `DomaineValeur.csv` ; toutes les dates se lisent en `DATE`.
+
 ## 3. Schéma détaillé (6 fichiers CSV, séparateur `,`, encodage UTF-8)
 
 Source : guide d'utilisation officiel PDF (`in-5372025-11.pdf`, téléchargé avec succès depuis

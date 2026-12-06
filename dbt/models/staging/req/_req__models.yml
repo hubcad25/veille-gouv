@@ -1,0 +1,34 @@
+version: 2
+
+models:
+  - name: stg_req__entreprises
+    description: "1 company (NEQ) of the latest REQ snapshot, codes translated, best known name. Struck-off companies included (is_active)."
+    columns:
+      - name: neq
+        data_tests: [unique, not_null]
+      - name: legal_name
+        description: "Current (else latest) legal name; null for individual businesses (IND), anonymized in the open data."
+      - name: display_name
+        description: "legal_name, else the current (else latest) other name."
+      - name: is_active
+        description: "Registered (status IM)."
+        data_tests: [not_null]
+
+  - name: stg_req__noms
+    description: "1 distinct name of a company (legal name, other name, version) in the latest REQ snapshot."
+    columns:
+      - name: neq
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_req__entreprises')
+                field: neq
+      - name: name
+        data_tests: [not_null]
+      - name: name_type
+        description: "TYP_NOM label: Nom, Dénomination sociale (legal names), Autre nom, Version du nom."
+        data_tests: [not_null]
+      - name: name_status
+        description: "STAT_NOM label: En vigueur, Antérieur, Futur, Réservé."
+        data_tests: [not_null]

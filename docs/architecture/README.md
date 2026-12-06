@@ -31,6 +31,8 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `REQ_MERGER_SPLIT` | RAW | 1 lien de fusion ou scission entre deux NEQ | `FusionScissions.csv` | `req_load.py` |
 | `REQ_CONTINUATION_TRANSFORMATION` | RAW | 1 changement de régime juridique | `ContinuationsTransformations.csv` | `req_load.py` |
 | `REQ_CODE_VALUE` | RAW | 1 code → libellé (référence des champs codés) | `DomaineValeur.csv` | `req_load.py` |
+| `stg_req__noms` | STAGING | 1 nom distinct d'une entreprise (nom, dénomination sociale, autre nom, version) : type, statut, dates, `is_current` | `REQ_NAME` du dernier snapshot, libellés par `REQ_CODE_VALUE` ; doublons exacts retirés, 1 ligne décalée réalignée | dbt (vue) |
+| `stg_req__entreprises` | STAGING | 1 entreprise (NEQ) du dernier snapshot : statut, `is_active`, forme juridique, activité, employés, adresse, `legal_name` et `display_name` | `REQ_COMPANY` + `REQ_CODE_VALUE` + meilleur nom de `stg_req__noms` ; 1 ligne décalée réalignée | dbt (vue) |
 | `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
 | Issue « REQ à jour : lancer /req-update » | GitHub | 1 issue ouverte à la fois (commentée ensuite) quand la ligne REQ est `LATE` | ligne REQ de `SOURCE_HEALTH` | `scripts/req_monitor.py`, workflow `req_monitor.yml` chaque jour ; fermée par `/req-update` |
 
