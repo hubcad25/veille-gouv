@@ -99,8 +99,30 @@ Ex. : `COALESCE(details:neq, details:NEQ)`. Sans ça, le NEQ de tous les contrat
 **Modélisation retenue pour l'étape 2** (même logique qu'OCDS : *releases* → *compiled release*) :
 - Vrai doublon = même `ocid`, même `id` **et** même contenu (`HASH(data)`) : on n'en garde qu'un.
 - `stg_seao__versions` : une ligne par version distincte (`ocid`, `id`, `HASH(data)`), avec le premier fichier où elle apparaît. Sert à montrer les changements (ex. montant corrigé de 26 100 $ à 22 600 $, `ocds-ec9k95-1582757`, hebdo du 2022-05-30).
-- `stg_seao__contrats` : état actuel, une ligne par `ocid` : version la plus récente par `date`, puis par fichier le plus récent.
+- `stg_seao__contrats` : état actuel, une ligne par `ocid` : version vue dans le fichier le plus récent, puis `date` la plus récente (ordre inversé au staging, voir ci-dessous).
 - Pas de snapshot dbt : `RAW` garde tous les fichiers, l'historique se recalcule à partir d'eux.
+
+### 2.1 bis Constaté au staging (2026-12-06, `stg_seao__*`)
+
+Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 175 versions distinctes, 418 963 dossiers (`ocid`), 61 034 fournisseurs.
+
+- **Copies identiques** : 26 635 releases republiées telles quelles dans un fichier plus récent (20 218 versions concernées). Retirées dans `stg_seao__versions`.
+- **`id` + `date` ne datent pas le changement** : 121 297 paires (`ocid`, `id`) ont plusieurs contenus, **toujours avec la même `date`**. SEAO republie le même release avec le contenu à jour (avenant ajouté, montant changé, fournisseur ajouté, `tag` qui passe de `contract` à `tenderUpdate` puis `awardUpdate`). La `date` reste la date de publication d'origine. Seul le fichier indique ce qui est récent.
+- **Décision : l'état actuel se prend dans le dernier fichier**, puis par `date`. Trier d'abord par `date` choisissait une version périmée pour 67 dossiers (ex. `ocds-ec9k95-20006270` : un release `tender` daté 2025-05-08, remplacé par des `tenderUpdate` datés 2024-07-08 dans des fichiers plus récents). Chaque `ocid` n'a qu'une version dans son dernier fichier : aucun ex aequo.
+- **Retours en arrière** : 842 cas où une version A revient après une version B. On garde la dernière vue, donc A.
+- **`id` non complété par des zéros** avant 2024 (`2022315125935` = 2022-03-15 12:59:35) : ne jamais trier les `id` comme du texte.
+- **`date` change de notation** (`…Z` jusqu'à mi-2024, `…-04:00` ensuite). Certaines anciennes valeurs en `Z` sont en fait l'heure locale (4 h d'écart pour le même release). Gardées telles quelles, converties en UTC comme écrites.
+- **Ordre des tableaux** : certaines versions ne diffèrent que par l'ordre de `parties` ou `bids`. Elles restent des versions distinctes (sans effet sur l'état actuel).
+- **Releases `tender` vides** : 60 047 releases `tender` n'ont pas d'objet `tender` (juste l'acheteur). 7 901 dossiers ont un état actuel sans `tender` (titre vide).
+- **Identifiant du fournisseur instable** : avant 2024-06-10, `FO-<n>` est un numéro interne qui change d'un dossier à l'autre (18 477 NEQ ont plusieurs `FO-`) ; ensuite c'est `FO-<NEQ>`. La clé de `stg_seao__fournisseurs` est donc le NEQ (10 chiffres), sinon le nom normalisé.
+- **NEQ bidons** : `0`, `00000`, 9 ou 14 chiffres (personnes physiques, fournisseurs étrangers). Plusieurs personnes partagent l'id `FO-0`. NEQ mis à nul (valeur brute dans `neq_raw`). Fournisseurs : 42 403 avec NEQ, 18 631 sans.
+- **Plusieurs noms par NEQ** (casse, ponctuation, changement de nom) : 17 439 fournisseurs, jusqu'à 77 noms (`GROUPE COLAS QUÉBEC INC.`). On garde le nom du dossier le plus récent.
+- **Rôles combinés** : `["tenderer", "supplier"]` dans l'ancien format (7 742 parties). Filtre `array_contains`, pas `roles[0]`.
+- **Montants aberrants** : contrat 6 G$ pour du papier hygiénique (STM, `ocds-ec9k95-20070723`, adjudication 26 778 $) ; 529 dossiers dont le contrat dépasse 100 fois l'adjudication, 173 l'inverse. Gardés tels quels (à signaler dans les marts). Devise : toujours `CAD` ou vide.
+- **Dates bidon** : 3 dates de signature avant 2000, dont `0001-01-01`.
+- **Libellés de mode d'adjudication** : apostrophes `'` et `’` mélangées (normalisées en `'`) ; « suite à » et « à la suite de » coexistent ; `procurementMethod` contredit parfois le détail (`selective` / « Contrat de gré à gré », 4 329 releases). Pour « gré à gré », se fier au détail.
+- **Pays** : `CAN` et `CA` coexistent (199 fournisseurs en `CA`).
+- **Vieux dossiers** : 66 969 dossiers ont une `date` d'avant 2021 (jusqu'à 2004) : ils sont republiés dans les fichiers depuis 2021.
 
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 

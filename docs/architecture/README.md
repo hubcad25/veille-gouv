@@ -11,9 +11,9 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `SEAO_FILES` | RAW | pas une table : un dossier de **fichiers** (`seao/<date>/hebdo_*.ndjson.gz`), gardés pour toujours | `hebdo_*.json` de Données Québec, 1 release par ligne | `scripts/seao_sync.py`, GitHub Actions lun. + mar. |
 | `SEAO_WEEKLY` | RAW | 1 release OCDS (JSON brut) + fichier d'origine + date de chargement | les fichiers de `SEAO_FILES` (`COPY INTO`) | `seao_sync.py` |
 | `INGESTION_LOG` | RAW | 1 chargement : statut, lignes, empreinte du schéma, date source | chaque exécution de `seao_sync.py` | `seao_sync.py`, même transaction que le `COPY` |
-| `stg_seao__versions` | STAGING | 1 version distincte (`ocid`, `id`, contenu) + 1er fichier où elle apparaît | `SEAO_WEEKLY`, copies identiques retirées | dbt, étape 2 |
-| `stg_seao__contrats` | STAGING | 1 dossier (`ocid`) dans son état actuel | `stg_seao__versions` : la plus récente par date, puis par fichier | dbt, étape 2 |
-| `stg_seao__fournisseurs` | STAGING | 1 fournisseur : nom, NEQ, adresse | `SEAO_WEEKLY` (`parties` au rôle `supplier`) | dbt, étape 2 |
+| `stg_seao__versions` | STAGING | 1 version distincte (`ocid`, `id`, contenu) + 1er et dernier fichier où elle apparaît | `SEAO_WEEKLY`, copies identiques retirées | dbt (vue) |
+| `stg_seao__contrats` | STAGING | 1 dossier (`ocid`) dans son état actuel : acheteur, avis, mode d'adjudication, montants, dates, nombre de fournisseurs | `stg_seao__versions` : la version du dernier fichier, puis la plus récente par date (la `date` ne change pas lors des mises à jour) | dbt (vue) |
+| `stg_seao__fournisseurs` | STAGING | 1 fournisseur (NEQ valide, sinon nom normalisé) : nom, NEQ, adresse de son dossier le plus récent, nombre de dossiers | `stg_seao__contrats` (`parties` au rôle `supplier`) | dbt (vue) |
 | `fct_contrat` | MARTS | 1 contrat : qui, quoi, combien, gré à gré oui/non | `stg_seao__contrats` | dbt, étape 2 |
 | `dim_organisation` | MARTS | 1 organisation (NEQ), toutes sources réunies | `stg_seao__fournisseurs` + REQ + lobby | dbt, étapes 2–3 |
 | `SOURCE_HEALTH` | MARTS | 1 source : dernier chargement (UTC et heure de Montréal), retard vs cadence, volumes, dernier changement de schéma, erreurs, statut `OK` / `LATE` / `ERROR` | `INGESTION_LOG` ; la cadence attendue de chaque source est définie ici (lue par `ingestion_checks.py`) | vue SQL `sql/05_source_health.sql` (reste hors de dbt) |
