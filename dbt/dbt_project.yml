@@ -9,11 +9,15 @@ test-paths: ["tests"]
 clean-targets: ["target", "dbt_packages"]
 
 # Decision 4 (plan, 2026-12-04): STAGING in views, MARTS in tables
+# intermediate (step 3 entity resolution): tables in STAGING, between staging and marts (no new schema)
 models:
   veille_gouv:
     staging:
       +schema: STAGING
       +materialized: view
+    intermediate:
+      +schema: STAGING
+      +materialized: table
     marts:
       +schema: MARTS
       +materialized: table

@@ -7,6 +7,8 @@
 -- label (selective / open with "Contrat de gré à gré", docs/sources/seao.md). Null when the case has no tender method.
 -- Buyers stay as attributes (buyer_id, buyer_name): their SEAO ids are per buying unit and not stable (3 625 ids
 -- for 2 222 names), so they are not organisations of dim_organisation yet.
+-- organisation_key is the resolved supplier (int_organisation__name_matches): an award published without NEQ
+-- joins the NEQ organisation when its name matches exactly (match_method = 'name_exact').
 
 with adjudications as (
     select *
@@ -16,6 +18,11 @@ with adjudications as (
 cases as (
     select *
     from {{ ref('stg_seao__contrats') }}
+),
+
+matches as (
+    select *
+    from {{ ref('int_organisation__name_matches') }}
 )
 
 select
@@ -25,7 +32,9 @@ select
     a.contract_id,
 
     -- who
-    a.supplier_key as organisation_key,
+    m.organisation_key,
+    m.match_method,
+    a.supplier_key as seao_supplier_key,
     a.supplier_neq,
     a.supplier_name,
     c.buyer_id,
@@ -75,3 +84,4 @@ select
     c.seao_url
 from adjudications as a
 inner join cases as c on c.ocid = a.ocid
+inner join matches as m on m.supplier_key = a.supplier_key

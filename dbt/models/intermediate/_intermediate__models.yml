@@ -1,0 +1,29 @@
+version: 2
+
+models:
+  - name: int_organisation__name_matches
+    description: "1 SEAO supplier key -> resolved organisation_key (NEQ, else NAME: + normalized name) and match_method. Table in STAGING, read by dim_organisation and fct_contrat."
+    columns:
+      - name: supplier_key
+        description: "Key of stg_seao__fournisseurs (NEQ, else NAME: + upper-case name)."
+        data_tests:
+          - unique
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_seao__fournisseurs')
+                field: supplier_key
+      - name: normalized_name
+        description: "normalize_name(seao_name), else upper(seao_name) when the normalized name is empty."
+        data_tests: [not_null]
+      - name: organisation_key
+        description: "NEQ (SEAO NEQ, or REQ NEQ of an exact legal-name match), else NAME: + normalized name."
+        data_tests: [not_null]
+      - name: match_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['neq', 'name_exact', 'unmatched']
+      - name: req_candidate_count
+        description: "NAME: suppliers only: REQ NEQs sharing the normalized name (any name type). Null for NEQ suppliers."

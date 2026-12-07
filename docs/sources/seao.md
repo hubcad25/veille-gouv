@@ -138,6 +138,13 @@ Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 17
 - **Acheteurs hors de `dim_organisation`** : 3 625 `buyer_id` (`OP-…`) pour 2 222 noms ; l'id désigne une unité d'achat (direction, centre d'acquisitions) et les noms changent (fusions Santé Québec). Gardés comme attributs de `fct_contrat` ; une dimension des organismes publics (à relier aux institutions du lobbyisme) reste à faire.
 - **NEQ inconnus du REQ** : 215 NEQ fournisseurs (206 + 9 venus des ids `FO-`) ne sont pas dans le dernier ZIP. Ils restent dans `dim_organisation` (`is_in_req = false`, champs `req_*` nuls, nom pris au SEAO).
 
+### 2.1 quater Constaté à la résolution d'entités (2026-12-07, `int_organisation__name_matches`, passe facile)
+
+- **Fournisseurs sans NEQ** : 19 906 clés `NAME:` (38 877 adjudications, 21,5 G$). Après normalisation (`normalize_name`), 17 540 noms distincts : les mêmes noms reviennent avec et sans accents, tirets, « inc. » (ex. 5 graphies d'Hydro-Québec, 3 de WSP Canada en plus de son NEQ).
+- **Rattachées à un NEQ par nom légal exact** : 2 724 fiches, 6 692 adjudications, 6,28 G$. Les plus gros montants sont des **consortiums inscrits au REQ** avec leur propre NEQ (SEP, « Groupement de personnes » : « Réfection Pont Laviolette S.E.P. », « Consortium WSP / EXP ») et des fournisseurs étrangers de santé et de logiciels immatriculés au Québec (Sectra Canada, 1,1 G$ en 2 adjudications ; Somagen, Teleflex, Johnson & Johnson).
+- **Noms qui désignent une division ou une adresse** (« WSP CANADA INC. - LAVAL », « Hydro-Québec VP Affaires publiques ») : aucune clé égale, laissés à l'étape suivante.
+- **Restent sans NEQ** : 17 182 fiches regroupées en 15 282 organisations `NAME:` (32 185 adjudications, 15,2 G$) ; 1 791 de ces fiches ont plusieurs NEQ candidats (`req_candidate_count` > 1), à départager plus tard ; 847 autres n'égalent qu'un « autre nom » d'un seul NEQ et sont exclues à cause des faux positifs (environ 1/3 sur 40, `docs/sources/req.md`), à reprendre avec une confirmation (code postal).
+
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 
 Trois types de fichiers par période (mensuel) :

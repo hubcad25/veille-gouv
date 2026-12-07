@@ -1,21 +1,53 @@
 -- 1 row = 1 organisation seen in a source: for now every SEAO supplier (party "supplier" or awarded),
 -- enriched with the REQ when its NEQ is known. The REQ alone does not create rows (2+ M companies, mostly
 -- never seen in SEAO or lobbying); lobby organisations join the spine at step 4.
--- organisation_key = NEQ (10 digits) when known, else "NAME:" + normalized SEAO name (individuals, foreign
--- suppliers, missing NEQ): those rows have no REQ fields and are not merged with a NEQ row of the same name.
+-- organisation_key comes from int_organisation__name_matches (step 3, easy pass): the NEQ when SEAO gives it or
+-- when the normalized name equals a legal name of exactly one REQ NEQ, else "NAME:" + normalized name
+-- (individuals, foreign suppliers, ambiguous names). Several SEAO supplier keys can share one organisation
+-- (seao_key_count): seao_* fields come from the main one (the NEQ record first, then the one in the most cases);
+-- counts are summed (seao_ocid_count can count a case twice when two merged spellings appear in it).
 -- NEQs missing from the latest REQ ZIP (is_in_req = false) are kept with null req_* fields; once the REQ API
 -- feeds stg_req__entreprises, they fill in here with no change to this model.
 -- Public buyers are not included yet (unstable SEAO ids, see fct_contrat).
 
-with spine as (
-    select supplier_key as organisation_key, neq
-    from {{ ref('stg_seao__fournisseurs') }}
-    -- step 4: union all the lobby organisation keys here
+with suppliers as (
+    select
+        m.organisation_key,
+        m.match_method,
+        f.*
+    from {{ ref('stg_seao__fournisseurs') }} as f
+    inner join {{ ref('int_organisation__name_matches') }} as m on m.supplier_key = f.supplier_key
 ),
 
 seao as (
+    select
+        organisation_key,
+        count(*) as key_count,
+        sum(name_count) as name_count,
+        sum(ocid_count) as ocid_count,
+        sum(award_count) as award_count,
+        min(first_seen_week_start) as first_seen_week_start,
+        max(last_seen_week_start) as last_seen_week_start
+    from suppliers
+    group by organisation_key
+),
+
+-- main SEAO record of each organisation: name and address shown
+main as (
     select *
-    from {{ ref('stg_seao__fournisseurs') }}
+    from suppliers
+    qualify row_number() over (
+        partition by organisation_key
+        order by match_method = 'neq' desc, ocid_count desc, last_seen_week_start desc, supplier_key
+    ) = 1
+),
+
+spine as (
+    select
+        organisation_key,
+        iff(startswith(organisation_key, 'NAME:'), null, organisation_key) as neq
+    from seao
+    -- step 4: union all the lobby organisation keys here
 ),
 
 req as (
@@ -26,20 +58,21 @@ req as (
 select
     s.organisation_key,
     s.neq,
-    coalesce(r.display_name, seao.name) as name,
+    coalesce(r.display_name, main.name) as name,
     iff(r.display_name is not null, 'REQ', 'SEAO') as name_source,
     s.neq is not null as has_neq,
     r.neq is not null as is_in_req,
-    seao.supplier_key is not null as is_seao_supplier,
+    seao.organisation_key is not null as is_seao_supplier,
 
-    -- SEAO (most recent case)
-    seao.name as seao_name,
+    -- SEAO (main record, its most recent case; counts over all merged records)
+    seao.key_count as seao_key_count,
+    main.name as seao_name,
     seao.name_count as seao_name_count,
-    seao.neq_raw as seao_neq_raw,
-    seao.locality as seao_locality,
-    seao.region as seao_region,
-    seao.postal_code as seao_postal_code,
-    seao.country as seao_country,
+    main.neq_raw as seao_neq_raw,
+    main.locality as seao_locality,
+    main.region as seao_region,
+    main.postal_code as seao_postal_code,
+    main.country as seao_country,
     seao.ocid_count as seao_ocid_count,
     seao.award_count as seao_award_count,
     seao.first_seen_week_start as seao_first_seen_week_start,
@@ -65,5 +98,6 @@ select
     r.address_line4 as req_address_line4,
     r.snapshot_date as req_snapshot_date
 from spine as s
-left join seao on seao.supplier_key = s.organisation_key
+left join seao on seao.organisation_key = s.organisation_key
+left join main on main.organisation_key = s.organisation_key
 left join req as r on r.neq = s.neq

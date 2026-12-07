@@ -8,13 +8,23 @@ models:
         description: "ocid || '/' || award_id."
         data_tests: [unique, not_null]
       - name: organisation_key
-        description: "Supplier: NEQ, else NAME: + normalized name."
+        description: "Resolved supplier (int_organisation__name_matches): NEQ, else NAME: + normalized name."
         data_tests:
           - not_null
           - relationships:
               arguments:
                 to: ref('dim_organisation')
                 field: organisation_key
+      - name: match_method
+        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), unmatched (NAME: key)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['neq', 'name_exact', 'unmatched']
+      - name: seao_supplier_key
+        description: "Supplier key as published (stg_seao__adjudications.supplier_key), before resolution."
+        data_tests: [not_null]
       - name: supplier_neq
         data_tests: [valid_neq]
       - name: buyer_id
@@ -36,7 +46,7 @@ models:
     description: "1 organisation seen in a source (for now: SEAO suppliers), REQ fields when its NEQ is in the latest snapshot."
     columns:
       - name: organisation_key
-        description: "NEQ, else NAME: + normalized SEAO name."
+        description: "NEQ (published in SEAO or found by exact legal-name match), else NAME: + normalized name (int_organisation__name_matches)."
         data_tests: [unique, not_null]
       - name: neq
         data_tests: [unique, valid_neq]
@@ -48,6 +58,9 @@ models:
           - accepted_values:
               arguments:
                 values: ['REQ', 'SEAO']
+      - name: seao_key_count
+        description: "SEAO supplier keys merged into this organisation (NEQ record + NAME: records, spellings)."
+        data_tests: [not_null]
       - name: is_in_req
         description: "NEQ found in the latest REQ snapshot (false for name keys and the NEQs missing from the ZIP)."
         data_tests: [not_null]

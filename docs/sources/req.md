@@ -71,6 +71,13 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - `dim_organisation` ne part pas du REQ : une ligne par organisation vue dans une source (fournisseurs SEAO ; lobby à l'étape 4), complétée par le REQ (`req_*`). 63 791 organisations : 43 921 avec NEQ, dont 43 706 au REQ et 36 220 immatriculées.
 - Les 215 NEQ absents du dernier ZIP restent, avec les champs `req_*` nuls. Quand l'API alimentera `stg_req__entreprises`, ils se rempliront sans changer le modèle.
 
+## 2 ter ter. Constaté à la résolution d'entités (2026-12-07, `stg_req__noms` × noms SEAO)
+
+- **Les « autres noms » ne suffisent pas pour un lien exact** : sur 3 571 fiches SEAO sans NEQ dont le nom normalisé égale celui d'un seul NEQ, 847 n'égalent qu'un « Autre nom » (pas le nom légal). Sur 40 tirées au hasard, environ un tiers sont fausses : anciennes marques ou noms commerciaux d'entreprises radiées (« Asana » → Aliments Ultima, ancien nom de produit), entreprises individuelles au nom d'une personne (« Yvon Larouche » → un OBNL), logiciels étrangers homonymes d'une petite entreprise (« TomTec », « Articulate », « Bertec »). La passe exacte n'utilise donc que les noms légaux (« Nom », « Dénomination sociale », actuels ou anciens) ; les autres noms comptent seulement pour détecter une ambiguïté. Ces 847 fiches restent `NAME:` ; elles seront reprises plus tard avec une confirmation (code postal).
+- **Noms légaux** : sur 40 liens tirés au hasard, aucun faux. Les anciens noms légaux servent (ex. « Commission scolaire des Navigateurs » → Centre de services scolaire des Navigateurs ; « SIEMENS - TECHNOLOGIES DU BÂTIMENT LTÉE », ancien nom légal de 7587724 CANADA LTD.).
+- **Entreprises individuelles** : leur nom légal est anonymisé dans les données ouvertes, elles ne peuvent être trouvées que par un autre nom : aucune n'est liée en passe exacte.
+- **Consortiums inscrits** : les SEP et « Groupements de personnes » ont leur propre NEQ et leur nom légal est celui publié au SEAO. Certaines firmes inscrivent aussi des noms de consortiums comme autres noms (Stantec : « Consortium Stantec / Cima + »…) : non liés (autre nom), à trancher en 3.2b.
+
 ## 2 quater. Réponse du Registraire et plan ZIP + API (2026-12-07)
 
 - Demande du 2026-12-04 (`groupe.pilotage@req.gouv.qc.ca`) : déposer le ZIP sur Données Québec, ou une adresse accessible par script.

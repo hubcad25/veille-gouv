@@ -9,11 +9,12 @@ zones <- tribble(
   ~id,         ~title,                      ~subtitle,                                  ~xmin, ~xmax, ~ymin, ~ymax, ~fill,     ~col,      ~planned,
   "src",       "Données Québec",            "source externe",                            0.2,   3.2,   1.7,   4.3,   "#f1f5f9", "#94a3b8", FALSE,
   "gha",       "GitHub Actions",            "lundi + mardi 9 h",                         3.6,   7.0,   1.7,  10.1,   "#f5f3ff", "#8b5cf6", FALSE,
-  "sf",        "Snowflake · VEILLE_GOUV",   NA,                                          7.4,  19.5,  -0.25,  10.5,   NA,        "#0ea5e9", FALSE,
+  "sf",        "Snowflake · VEILLE_GOUV",   NA,                                          7.4,  24.4,  -0.25,  10.5,   NA,        "#0ea5e9", FALSE,
   "raw",       "RAW",                       "tel que reçu · étape 1 (fait)", 7.7, 11.5, 0.4,   7.6,   "#dcfce7", "#16a34a", FALSE,
   "staging",   "STAGING",                   "vues · dbt_build.yml",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
   "mon",       "Surveillance",              "MARTS · vue SQL (hors dbt)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
-  "marts",     "MARTS",                     "tables · dbt_build.yml",     16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", FALSE
+  "int",       "Résolution",                "table dans STAGING",              16.2,  20.6,  4.95,   7.35,  "#eef2ff", "#6366f1", FALSE,
+  "marts",     "MARTS",                     "tables · dbt_build.yml",     21.3,  24.1,  1.55,   7.4,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -31,12 +32,13 @@ nodes <- tribble(
   "contrats", 14.15, 3.2,  3.3, 1.0, "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", FALSE,
   "adj",      14.15, 4.75, 3.3, 1.0, "stg_seao__adjudications",  "1 ligne = 1 adjudication\nfournisseur → NEQ", "white",   "#334155", FALSE,
   "fourn",    14.15, 6.3,  3.3, 1.0, "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nparties + adjugés",  "white",   "#334155", FALSE,
-  "autres",   14.15, 7.4,  3.3, 0.8, "stg_req__entreprises",     "autre source (REQ)",                          "white",   "#94a3b8", FALSE,
+  "autres",   14.15, 7.4,  3.3, 0.8, "stg_req__*",               "noms, entreprises (REQ)",                     "white",   "#94a3b8", FALSE,
+  "match",    18.4, 6.6,  4.2, 1.0,  "int_organisation__name_matches", "clé SEAO → organisation\nNEQ, nom exact, NAME:", "white", "#334155", FALSE,
   "health",   14.0, 9.4,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
-  "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "1 ligne = 1 adjudication\nqui, combien, gré à gré", "white", "#334155", FALSE,
-  "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
-  "app",      21.9, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n(temporaire)",             "white",   "#334155", FALSE,
-  "site",     21.4, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
+  "fct",      22.7, 3.2,  2.7, 1.1,  "fct_contrat",              "1 ligne = 1 adjudication\nqui, combien, gré à gré", "white", "#334155", FALSE,
+  "dim",      22.7, 6.3,  2.7, 1.2,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
+  "app",      26.8, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n(temporaire)",             "white",   "#334155", FALSE,
+  "site",     26.3, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
 )
 
 # Edges -----------------------------------------------------------------------
@@ -52,19 +54,23 @@ edges <- list(
   list(from = "contrats", to = "adj",      path = list(B("contrats"), T("adj")), label = "awards", lx = 14.15, ly = 3.98),
   list(from = "contrats", to = "fourn",    path = list(L("contrats", 0.3), c(12.3, 3.5), c(12.3, 6.3), L("fourn"))),
   list(from = "adj",      to = "fourn",    path = list(B("adj"), T("fourn")), label = "fournisseurs adjugés", lx = 14.15, ly = 5.52),
-  list(from = "contrats", to = "fct",      path = elbow(R("contrats"), L("fct"), 16.1)),
-  list(from = "adj",      to = "fct",      path = elbow(R("adj"), L("fct", 0.3), 16.1)),
-  list(from = "fourn",    to = "dim",      path = elbow(R("fourn"), L("dim", -0.3), 16.1), label = "NEQ", lx = 16.1, ly = 5.6),
-  list(from = "autres",   to = "dim",      path = elbow(R("autres"), L("dim", 0.35), 16.3), label = "NEQ", lx = 16.3, ly = 6.9, col = "#94a3b8"),
-  list(from = "fct",      to = "site",     path = elbow(R("fct"), L("site", -0.25), 19.85)),
-  list(from = "dim",      to = "site",     path = elbow(R("dim"), L("site", 0.25), 19.85)),
+  list(from = "contrats", to = "fct",      path = elbow(R("contrats"), L("fct", -0.35), 20.7)),
+  list(from = "adj",      to = "fct",      path = elbow(R("adj"), L("fct", 0.05), 20.85)),
+  list(from = "fourn",    to = "match",    path = list(R("fourn"), L("match", -0.3))),
+  list(from = "autres",   to = "match",    path = elbow(R("autres", -0.2), L("match", 0.2), 16.0), col = "#94a3b8"),
+  list(from = "match",    to = "fct",      path = elbow(R("match", -0.3), L("fct", 0.4), 21.0)),
+  list(from = "match",    to = "dim",      path = list(R("match"), L("dim", 0.3))),
+  list(from = "fourn",    to = "dim",      path = list(R("fourn", -0.4), L("dim", -0.4))),
+  list(from = "autres",   to = "dim",      path = elbow(R("autres", 0.25), L("dim", 0.5), 21.15), label = "NEQ", lx = 18.4, ly = 7.65, col = "#94a3b8"),
+  list(from = "fct",      to = "site",     path = elbow(R("fct"), L("site", -0.25), 24.75)),
+  list(from = "dim",      to = "site",     path = elbow(R("dim"), L("site", 0.25), 24.75)),
   list(from = "log",      to = "health",   path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),
   list(from = "log",      to = "checks",   path = list(B("log", -0.6), c(9.0, 8.85), R("checks", -0.25)), label = "lu par", lx = 7.9, ly = 8.85),
   list(from = "health",   to = "checks",   path = list(L("health", 0.2), R("checks", 0.5)), label = "seuils (cadence)", lx = 9.0, ly = 9.6),
   list(from = "checks",   to = "issue",    path = list(L("checks"), R("issue")), label = "si échec", lx = 3.4, ly = 8.8, col = "#dc2626"),
-  list(from = "health",   to = "site",     path = list(R("health", -0.3), c(20.4, 9.1), B("site", -1.0))),
-  list(from = "health",   to = "app",      path = list(R("health", 0.2), c(21.4, 9.6), B("app", -0.5))),
-  list(from = "log",      to = "app",      path = list(B("log"), c(9.6, 10.25), c(22.4, 10.25), B("app", 0.5)), label = "historique", lx = 16.5, ly = 10.25)
+  list(from = "health",   to = "site",     path = list(R("health", -0.3), c(25.3, 9.1), B("site", -1.0))),
+  list(from = "health",   to = "app",      path = list(R("health", 0.2), c(26.3, 9.6), B("app", -0.5))),
+  list(from = "log",      to = "app",      path = list(B("log"), c(9.6, 10.25), c(27.3, 10.25), B("app", 0.5)), label = "historique", lx = 18.5, ly = 10.25)
 )
 
-draw_flow(zones, nodes, edges, file.path(script_dir(), "seao.png"), xlim = c(0, 23.2), ylim = c(-0.45, 10.7))
+draw_flow(zones, nodes, edges, file.path(script_dir(), "seao.png"), xlim = c(0, 28.1), ylim = c(-0.45, 10.7))
