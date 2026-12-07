@@ -14,9 +14,13 @@ import { formatDateLong } from "../lib/format";
     <p class="muted">Qui obtient le plus de contrats publics, et qui en accorde le plus. Filtrez par organisme, période, montant ou gré à gré.</p>
   </header>
 
-  <div class="tabs" role="tablist">
-    <button type="button" role="tab" data-mode="supplier" aria-selected="true">Fournisseurs</button>
-    <button type="button" role="tab" data-mode="buyer" aria-selected="false">Organismes publics</button>
+  <!-- Tests: tabs were overlooked, hence the label and the bigger, contrasted buttons -->
+  <div class="tabs-row">
+    <span id="tabs-label" class="tabs-label">Classer :</span>
+    <div class="tabs" role="tablist" aria-labelledby="tabs-label">
+      <button type="button" role="tab" data-mode="supplier" aria-selected="true">Fournisseurs</button>
+      <button type="button" role="tab" data-mode="buyer" aria-selected="false">Organismes publics</button>
+    </div>
   </div>
 
   <ContractFilters />
@@ -51,10 +55,10 @@ import { formatDateLong } from "../lib/format";
 
 <script>
   import { formatMoney, formatInt, formatMoneyShort, formatPct } from "../lib/format";
-  import { contractsUrl } from "../lib/urls";
+  import { contractsUrl, VIEW_PARAM, type RankingView } from "../lib/urls";
   import { loadRows, readFilters, matches, orgLink, buyerLink, downloadCsv, renderPager, initChips, onFilterInput, type Row } from "../lib/contracts-client";
 
-  type Mode = "supplier" | "buyer";
+  type Mode = RankingView;
   type Agg = { key: string; name: string; amount: number; count: number; known: number; directN: number; partners: Map<string, number>; top: string; directShare: number | null; lobbyN: number; lobbyProbableN: number };
 
   const PAGE = 50;
@@ -64,7 +68,8 @@ import { formatDateLong } from "../lib/format";
   const pager = document.getElementById("pager") as HTMLElement;
   let all: Row[] = [];
   let ranked: Agg[] = [];
-  let mode: Mode = "supplier";
+  // Tab from the URL (?vue=organismes), so other pages can link to either ranking.
+  let mode: Mode = new URLSearchParams(location.search).get("vue") === VIEW_PARAM.buyer ? "buyer" : "supplier";
   let sortKey = "amount", page = 0;
 
   loadRows().then((rows) => {
@@ -140,13 +145,23 @@ import { formatDateLong } from "../lib/format";
 
   onFilterInput(form, apply);
 
+  // Tab state and column headers; the URL keeps ?vue= (default tab left out) next to the filters.
+  function setMode(m: Mode) {
+    mode = m;
+    document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-selected", String((x as HTMLElement).dataset.mode === m)));
+    document.getElementById("name-col")!.textContent = mode === "supplier" ? "Fournisseur" : "Organisme public";
+    document.getElementById("partners-col")!.firstChild!.textContent = mode === "supplier" ? "Organismes clients" : "Fournisseurs";
+    document.getElementById("top-col")!.textContent = mode === "supplier" ? "Principal client" : "Principal fournisseur";
+  }
+  setMode(mode);
+
   document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) =>
     b.addEventListener("click", () => {
-      mode = b.dataset.mode as Mode;
-      document.querySelectorAll("[data-mode]").forEach((x) => x.setAttribute("aria-selected", String(x === b)));
-      document.getElementById("name-col")!.textContent = mode === "supplier" ? "Fournisseur" : "Organisme public";
-      document.getElementById("partners-col")!.firstChild!.textContent = mode === "supplier" ? "Organismes clients" : "Fournisseurs";
-      document.getElementById("top-col")!.textContent = mode === "supplier" ? "Principal client" : "Principal fournisseur";
+      setMode(b.dataset.mode as Mode);
+      const url = new URL(location.href);
+      if (mode === "supplier") url.searchParams.delete("vue");
+      else url.searchParams.set("vue", VIEW_PARAM[mode]);
+      history.replaceState(null, "", url);
       apply();
     }),
   );
@@ -171,9 +186,13 @@ import { formatDateLong } from "../lib/format";
 
 <style>
   .head { margin-top: 32px; }
-  .tabs { display: inline-flex; border: 1px solid var(--border); border-radius: var(--radius); overflow: hidden; margin-top: 8px; }
-  .tabs button { border: 0; border-radius: 0; padding: 8px 16px; }
-  .tabs button[aria-selected="true"] { background: var(--brand); color: var(--bg); font-weight: 600; }
+  .tabs-row { display: flex; align-items: center; flex-wrap: wrap; gap: 12px; margin-top: 12px; }
+  .tabs-label { font-weight: 600; font-size: 1.05rem; }
+  .tabs { display: inline-flex; border: 2px solid var(--brand); border-radius: var(--radius); overflow: hidden; }
+  .tabs button { border: 0; border-radius: 0; padding: 10px 22px; font-size: 1.05rem; font-weight: 500; background: var(--bg); color: var(--brand); }
+  .tabs button + button { border-left: 2px solid var(--brand); }
+  .tabs button:hover { background: var(--brand-soft); }
+  .tabs button[aria-selected="true"] { background: var(--brand); color: var(--bg); font-weight: 700; }
   .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
   .toolbar p { margin: 0; }
   .table-scroll { max-height: 75vh; }

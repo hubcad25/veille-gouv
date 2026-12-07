@@ -149,3 +149,31 @@ Chaque persona (sous-agent Sonnet) a navigué seul dans Chrome sur `localhost:43
 ### Demandes
 - Filtre « Lobbying avant : oui / non » sur `/contrats` et `/classements`, et indicateur visible sans ouvrir chaque fiche (Geneviève, Patrick).
 - Total « officiel » par organisme public, toutes variantes de nom réunies (Amira).
+
+## Séance 5 : test à l'aveugle avec réponses connues (2026-12-07)
+
+2 testeurs (sous-agents Sonnet) : un visiteur pressé et à l'aise, un citoyen peu technique. Départ de l'accueil, aucune page nommée, aucune URL tapée, ~12 à 15 actions max par tâche. Bonnes réponses calculées d'avance sur les données du site.
+
+| Tâche | Bonne réponse | Pressé | Novice |
+|---|---|---|---|
+| 1. Plus gros fournisseur de gré à gré de la SQI depuis 2022 | Bell Canada, 775 000 $ | ✅ 8 actions | ✅ ~14 actions (détour par /contrats) |
+| 2. Autre nom de 9214-2025 Québec inc. | Trimoz Technologies | ✅ 4 | ✅ 6 (confiance 3 : « ancien » nom ?) |
+| 3. Contrats de Deloitte Inc. chez Héma-Québec | 2, 36 877 500 $ | ✅ 3 | ✅ 5 |
+| 4. Organisme qui a accordé le plus en 2025 | Curateur public, 1,07 G$ | ✅ 4 | ✅ 4 |
+| 5. Lobbying visant Hydro-Québec avant un contrat | 23 réponses valides | ✅ 3 (CLEARESULT) | ✅ 6 (CLEARESULT, via le filtre) |
+| 6. Part de gré à gré de Microsoft Canada inc. | 98 % (538/551) | ✅ 4 | ✅ 5 |
+
+12 réussites sur 12, aucun abandon. Confiance moyenne 4,4 / 5.
+
+### Frictions observées
+- **Homonymes (2/2, tâches 3 et 6)** : 3 Deloitte, 3 Microsoft Canada ; le nom tapé correspond mot pour mot à la fiche sans NEQ (13 contrats), pas à la principale (551). Choix fait au nombre de contrats.
+- **Classements découverts seulement par le menu (2/2)** : aucun lien contextuel depuis une fiche ; le novice a d'abord cherché un tri par montant sur /contrats, puis tout refait sur /classements.
+- **Onglets Fournisseurs / Organismes publics** peu visibles (pressé).
+- **Fiche organisme** : lobbying reçu et contrats récents dans deux tableaux à comparer à la main (pressé).
+- **« Anciens noms »** laisse croire que le nom n'est plus utilisé alors que des contrats récents le portent (novice).
+- **Deux « Oui » dans le filtre lobbying** compris seulement avec l'infobulle (novice) ; le novice a choisi le plus prudent.
+
+### Ce qui a aidé
+- Infobulles « i » (novice : « sans lui, gré à gré resterait incompréhensible »).
+- Boutons-exemples de l'accueil, utilisés par réflexe.
+- Tableau « Principaux organismes publics clients » : réponse directe sans calcul.

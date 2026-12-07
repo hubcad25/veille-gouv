@@ -5,7 +5,7 @@ import Base from "../../layouts/Base.astro";
 import Info from "../../components/Info.astro";
 import { organisations, organisationSlug, contractsOf, mandatesOf, lobbyingBefore, buyerHref, freshness, type Organisation } from "../../lib/data";
 import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong, isoDate } from "../../lib/format";
-import { contractsUrl } from "../../lib/urls";
+import { contractsUrl, rankingsUrl } from "../../lib/urls";
 
 export function getStaticPaths() {
   return organisations.map((org) => ({ params: { id: organisationSlug(org.organisation_key) }, props: { org } }));
@@ -86,7 +86,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
       <dt>Nom légal</dt><dd>{org.req_legal_name ?? "—"}</dd>
       {otherCurrentNames.length > 0 && (
         <>
-          <dt>Autres noms</dt>
+          <dt>Aussi connue sous<Info tip="Autres noms actuellement enregistrés au Registre des entreprises (noms commerciaux, versions dans une autre langue)." /></dt>
           <dd>
             {otherCurrentNames.slice(0, NAMES_SHOWN).map((n) => n.name).join(" · ")}
             {otherCurrentNames.length > NAMES_SHOWN && (
@@ -100,7 +100,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
       )}
       {formerNames.length > 0 && (
         <>
-          <dt>Anciens noms</dt>
+          <dt>Anciens noms<Info tip="Noms que l'entreprise a déjà enregistrés au Registre des entreprises, avec leurs dates. Un ancien nom peut encore apparaître dans des contrats récents." /></dt>
           <dd>
             <ul class="plain">
               {formerNames.slice(0, NAMES_SHOWN).map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
@@ -250,6 +250,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
           ))}
         </tbody>
       </table>
+      <p class="small"><a href={rankingsUrl({ view: "buyer", supplier: org.organisation_key })}>Classement complet de ses clients</a></p>
       <p class="source">Source : {seaoSource}, tous les contrats de l'organisation.</p>
     </details>
   )}
