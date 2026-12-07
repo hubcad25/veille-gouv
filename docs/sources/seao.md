@@ -123,6 +123,7 @@ Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 17
 - **Libellés de mode d'adjudication** : apostrophes `'` et `’` mélangées (normalisées en `'`) ; « suite à » et « à la suite de » coexistent ; `procurementMethod` contredit parfois le détail (`selective` / « Contrat de gré à gré », 4 329 releases). Pour « gré à gré », se fier au détail.
 - **Pays** : `CAN` et `CA` coexistent (199 fournisseurs en `CA`).
 - **Vieux dossiers** : 66 969 dossiers ont une `date` d'avant 2021 (jusqu'à 2004) : ils sont republiés dans les fichiers depuis 2021.
+- **NEQ fournisseurs absents du REQ** (tests dbt, 2026-12-07) : 206 des 42 403 NEQ valides (0,5 %) ne sont pas dans le dernier ZIP REQ (snapshot 2026-11-16). Surtout récents (dernier dossier en 2025 : 72, en 2026 : 84), mais aussi 50 vus pour la dernière fois en 2021–2024 (NEQ mal saisis ou radiés depuis longtemps ?). Test `relationships` en `warn` ; l'API REQ par NEQ comblera les trous récents. Aucun montant négatif, aucun doublon d'`ocid` ni de NEQ.
 
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 

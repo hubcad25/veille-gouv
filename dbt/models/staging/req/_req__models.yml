@@ -5,13 +5,15 @@ models:
     description: "1 company (NEQ) of the latest REQ snapshot, codes translated, best known name. Struck-off companies included (is_active)."
     columns:
       - name: neq
-        data_tests: [unique, not_null]
+        data_tests: [unique, not_null, valid_neq]
       - name: legal_name
         description: "Current (else latest) legal name; null for individual businesses (IND), anonymized in the open data."
       - name: display_name
         description: "legal_name, else the current (else latest) other name."
       - name: is_active
         description: "Registered (status IM)."
+        data_tests: [not_null]
+      - name: snapshot_date
         data_tests: [not_null]
 
   - name: stg_req__noms
@@ -20,6 +22,7 @@ models:
       - name: neq
         data_tests:
           - not_null
+          - valid_neq
           - relationships:
               arguments:
                 to: ref('stg_req__entreprises')

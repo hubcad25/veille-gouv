@@ -3,24 +3,57 @@ version: 2
 models:
   - name: stg_seao__versions
     description: "1 distinct version of an OCDS release (ocid, release_id, content) + first and last weekly file where it appears. Identical copies in later files removed."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ocid, release_id, content_hash]
     columns:
+      - name: ocid
+        data_tests: [not_null]
+      - name: release_id
+        data_tests: [not_null]
       - name: content_hash
         description: "MD5 of the release JSON (keys are sorted by Snowflake, array order is not)."
+        data_tests: [not_null]
       - name: release_date_utc
         description: "Release `date` converted to UTC. Original publication date, frozen across updates: not the date of the change."
       - name: last_file_sort_key
         description: "Week of the file name + load time; orders files from oldest to most recent."
+        data_tests: [not_null]
 
   - name: stg_seao__contrats
     description: "1 SEAO case (ocid) in its current state: version from the latest weekly file, then latest release date."
     columns:
       - name: ocid
         data_tests: [unique, not_null]
+      - name: award_amount
+        description: "Sum of award amounts (CAD), all awards of the case."
+        data_tests: [non_negative]
+      - name: contract_amount
+        description: "Sum of contract amounts (CAD), all contracts of the case."
+        data_tests: [non_negative]
+      - name: award_count
+        data_tests: [not_null, non_negative]
+      - name: contract_count
+        data_tests: [not_null, non_negative]
+      - name: supplier_count
+        data_tests: [not_null, non_negative]
 
   - name: stg_seao__fournisseurs
     description: "1 supplier (party with role supplier in the current state of the cases): name, NEQ, address of its most recent case."
     columns:
       - name: supplier_key
         description: "NEQ when valid (10 digits), else NAME: + normalized name."
+        data_tests: [unique, not_null]
       - name: neq
         description: "Valid 10-digit NEQ, else null (individuals, foreign suppliers, placeholders); raw value in neq_raw."
+        data_tests:
+          - unique
+          - valid_neq
+          # ~0.1% of recent SEAO NEQs are missing from the REQ ZIP; the REQ API will fill the gaps (docs/sources/req.md).
+          - relationships:
+              arguments:
+                to: ref('stg_req__entreprises')
+                field: neq
+              config:
+                severity: warn

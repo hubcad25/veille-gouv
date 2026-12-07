@@ -4,6 +4,7 @@ Transformations `RAW` → `STAGING` (vues) → `MARTS` (tables), dbt Core.
 
 - **Compte** : `VEILLE_GOUV_TRANSFORMER_SVC`, rôle `VEILLE_GOUV_TRANSFORMER` (`sql/08_transformer_role.sql`) : lit `RAW`, crée et remplace dans `STAGING` et `MARTS`. Clé : `~/.config/snowflake/transformer_rsa_key.p8` (ou `SNOWFLAKE_PRIVATE_KEY_FILE`).
 - **Schémas** : `STAGING` et `MARTS` tels quels (macro `generate_schema_name`), pas de préfixe `<target>_`.
+- **Tests** : génériques maison dans `tests/generic` (`valid_neq`, `non_negative`, `unique_combination`, pas de dbt_utils), test singulier sur les montants par ligne. NEQ fournisseur inconnu du REQ = `warn`.
 - **Sources** : `models/sources.yml` (SEAO, REQ). Lobby ajouté à l'étape 4.
 
 ```bash
