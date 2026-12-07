@@ -25,14 +25,41 @@ Statut : vision, rien de construit (2026-12-04).
 3. « Le ministère des Transports travaille sur quoi dernièrement ? »
 
 ## Outils MCP envisagés
-| Outil | Rôle | Question |
+Révisés le 2026-12-07 à partir de 20 questions écrites par les 4 personas simulés (`docs/focus_group_ui_2026-12-07.md`), chacun imaginant son IA branchée au connecteur.
+
+| Outil | Rôle | Questions couvertes |
 |---|---|---|
-| `search_entity(name)` | Nom libre → NEQ et variantes de nom (outil clé : « Microsoft » = plusieurs entités) | toutes |
-| `entity_activity(neq, since)` | Chronologie : contrats, mandats de lobbying, subventions | 1 |
-| `lobbying_links(entity)` | Lobbyistes ↔ clients ↔ institutions visées | 2 |
-| `ministry_activity(ministry, since)` | Contrats et lobbying reçus par un ministère | 3 |
+| `search_entity(name)` | Nom libre → entreprises (NEQ, clés `NAME:`, anciens noms) et organismes publics (« CIUSSS Mauricie », « MTQ Estrie ») | 20/20 |
+| `entity_profile(id)` | Identité REQ, historique des noms et adresses, dirigeants | 5 (prête-nom, changement de nom avant un contrat) |
+| `search_contracts(...)` | Filtres organisme, fournisseurs, période, montant, gré à gré ; regroupement par année ou fournisseur ; totaux + lien vers `/contrats` préfiltré (export CSV sur le site) | 10 |
+| `lobbying_overlap(entity \| institution, window_days)` | Mandat actif pendant ou avant un contrat chez l'institution visée | 4/4 personas |
+| `recent_changes(since)` | Nouveaux contrats, changements de nom, fusions | 3 personas |
 
 Principe : les outils renvoient des faits datés avec leur source ; l'IA du citoyen fait le résumé.
+
+### Règles communes
+- Chaque fait porte l'URL de sa page sur le site, et chaque réponse la date des données (1re cause d'abandon, 4/4).
+- Montants à vérifier (`is_amount_outlier`) exclus des totaux, comme sur le site.
+- Lien nom → NEQ « probable » signalé comme tel (`match_method`) : risque de citer la mauvaise entité.
+- Pas d'outil SQL libre : une requête lourde épuiserait le quota D1 du jour pour tout le monde, et l'IA contournerait nos règles (aberrants, doublons).
+- Résultats bornés (nombre de lignes plafonné, filtres obligatoires) : le coût d'un appel est connu d'avance.
+
+### Hors MCP ou à vérifier
+- Alertes (Patrick, Geneviève) : un MCP ne pousse rien ; relève des alertes courriel.
+- Dirigeants (REQ), région (Estrie, Mauricie) et date de fin de contrat (SEAO) : disponibilité dans les données non vérifiée.
+- Lobbying encore fictif : `lobbying_overlap` attend les vraies données du Carrefour Lobby.
+
+### Capacité et quotas (2026-12-07)
+- Le SQL du MCP s'exécute dans D1, jamais dans Snowflake : zéro warehouse réveillé par un citoyen.
+- Le site statique (Pages) ne consomme pas le quota Workers ; seul le MCP (et d'éventuelles pages dynamiques) le consomme.
+- Limite gratuite (vérifiée) : D1 accepte 100 000 lignes écrites par jour, et au-delà toutes les requêtes sont bloquées jusqu'au lendemain, lectures comprises. `fct_contrat` seul fait 459 913 lignes : l'export complet chaque nuit ne passe pas.
+- **Choix : D1 gratuit, export des seules lignes changées** (Workers payant à ~5 $ US/mois écarté : pas de budget).
+  - Une empreinte par ligne permet de n'envoyer que ce qui a changé, soit quelques milliers de lignes les jours normaux.
+  - Plafond d'environ 80 000 écritures par nuit, index compris ; le reste passe la nuit suivante. Le premier chargement s'étale donc sur 1 à 2 semaines.
+  - Clés et colonnes des tables exportées gardées stables : une nouvelle colonne ou une clé changée réécrit toute la table.
+  - Une passe de résolution d'entités (étape 3) déplace des milliers de contrats vers un NEQ : un ou deux jours de retard au pire.
+  - Turso gratuit (10 M lignes écrites par mois) écarté : même travail de copie partielle, plateforme en plus.
+- Quota par utilisateur : les appels viennent des serveurs d'Anthropic ou d'OpenAI, pas du citoyen, donc une limite par IP ne distingue personne. Sans compte, la meilleure option est une limite par session MCP (`Mcp-Session-Id`) plus un plafond global par jour.
 
 ## Prérequis
 - Les `MARTS` qui alimentent ces outils n'existent pas encore : d'abord résolution nom → NEQ, puis tables d'activité par entité et par ministère.
