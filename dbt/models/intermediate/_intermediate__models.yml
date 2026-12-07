@@ -17,13 +17,32 @@ models:
         description: "normalize_name(seao_name), else upper(seao_name) when the normalized name is empty."
         data_tests: [not_null]
       - name: organisation_key
-        description: "NEQ (SEAO NEQ, or REQ NEQ of an exact legal-name match), else NAME: + normalized name."
+        description: "NEQ (SEAO NEQ, or REQ NEQ found by name: exact legal name, tie-break, other name + postal code), else NAME: + normalized name."
         data_tests: [not_null]
       - name: match_method
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'unmatched']
       - name: req_candidate_count
         description: "NAME: suppliers only: REQ NEQs sharing the normalized name (any name type). Null for NEQ suppliers."
+      - name: is_tiebreak_conflict
+        description: "NAME: suppliers only: the status and postal tie-breaks gave two different NEQs; the SEAO dates decided, else unmatched. Null for NEQ suppliers."
+
+  - name: int_req__postal_codes
+    description: "1 (NEQ, postal code) of the latest REQ snapshot: head office and establishment addresses, code at the end of an address line, without space. Table in STAGING, read by int_organisation__name_matches."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [neq, postal_code]
+    columns:
+      - name: neq
+        data_tests: [not_null, valid_neq]
+      - name: postal_code
+        description: "Canadian postal code, 6 characters (A9A9A9); format checked by assert_req_postal_codes_format."
+        data_tests: [not_null]
+      - name: is_head_office
+        data_tests: [not_null]
+      - name: is_establishment
+        data_tests: [not_null]

@@ -1,15 +1,28 @@
--- 1 SEAO supplier key (stg_seao__fournisseurs) -> the organisation it belongs to (step 3 entity resolution, easy pass).
+-- 1 SEAO supplier key (stg_seao__fournisseurs) -> the organisation it belongs to (step 3 entity resolution).
 -- Read by dim_organisation and fct_contrat, so resolution happens before the marts.
---   * match_method 'neq': the supplier has a valid NEQ; organisation_key = that NEQ.
---   * match_method 'name_exact': NAME: supplier whose normalized name (macro normalize_name) equals the normalized
---     name of exactly one NEQ in stg_req__noms (current and former names, all name types counted), and that name
---     is a legal name (Nom / Dénomination sociale) of this NEQ. organisation_key = that NEQ.
---     Matches through "Autre nom" only are left out: in a sample of 40, about a third were wrong (a foreign
---     software vendor matched to a struck-off dairy company's former trade name, persons matched to a
---     sole proprietorship), docs/sources/req.md.
---   * match_method 'unmatched': no NEQ, or several NEQ share the name (3.2b decides), or only other names match.
---     organisation_key = "NAME:" + normalized name, so spellings that only differ by case, accents, punctuation
---     or legal form share one key (Hydro-Québec, HYDRO QUEBEC).
+-- Suppliers without NEQ are resolved per normalized name (a "NAME: record": all spellings sharing the key get
+-- the same result). SEAO postal codes of a record = every postal code of its suppliers and of their awards;
+-- REQ postal codes = int_req__postal_codes (head office + establishments).
+--   * 'neq': the supplier has a valid NEQ; organisation_key = that NEQ.
+--   * 'name_exact': the normalized name (macro normalize_name) equals the normalized name of exactly one NEQ
+--     in stg_req__noms (current and former names, all name types counted), and it is a legal name
+--     (Nom / Dénomination sociale) of this NEQ.
+--   * Several NEQs share the normalized name (any name type):
+--       - 'name_tiebreak_status': exactly one of them has it as its current legal name and is registered (IM);
+--       - 'name_tiebreak_postal': else, exactly one of them shares a postal code with the record.
+--     When both rules give a NEQ and they differ (a name registered again under a new NEQ after the old one
+--     was struck off, the postal code pointing to the old one), the record's dates decide: the NEQ registered
+--     before the first award and still registered, or struck off after the last award (method of the rule that
+--     gave it). If both or neither cover the whole period, no link: one record is not split between NEQs.
+--   * 'other_name_postal': the name is only an "autre nom" of exactly one NEQ, confirmed by a common postal
+--     code (registration status not required: Téluq, cégeps, band councils are "non immatriculés").
+--     Without a postal code about a third of these links were wrong (3.2a sample), so they stay unmatched.
+--   * Consortiums (Consortium, Groupement, coentreprise, SEP, JV, "A / B", "A + B", "A inc. et B") are not
+--     linked to a member firm (other_name_postal, or a tie-break on another name type): they will be a
+--     consortium -> member relation (step 4). A consortium's own legal name still matches.
+--   * 'unmatched': anything else. organisation_key = "NAME:" + normalized name, so spellings that only differ
+--     by case, accents, punctuation or legal form share one key (Hydro-Québec, HYDRO QUEBEC).
+-- Investigation, rules and samples: docs/architecture/README.md ("Enquête 3.2b").
 -- Materialized as a table in STAGING (the transformer role can only create in STAGING and MARTS).
 
 with suppliers as (
@@ -17,16 +30,67 @@ with suppliers as (
         supplier_key,
         neq,
         name,
-        coalesce(nullif({{ normalize_name('name') }}, ''), upper(name)) as normalized_name
+        postal_code,
+        first_seen_week_start,
+        last_seen_week_start,
+        coalesce(nullif({{ normalize_name('name') }}, ''), upper(name)) as normalized_name,
+        regexp_like(
+            upper(name),
+            '(.*[^A-Z])?(CONSORTIUM|GROUPEMENT|CO-?ENTREPRISE|COENTREPRISE|SEP|JV|JOINT[ -]VENTURE)([^A-Z].*)?|.*[/+|].*|.* INC\\.? ET .*'
+        ) as is_consortium_name
     from {{ ref('stg_seao__fournisseurs') }}
+),
+
+name_suppliers as (
+    select *
+    from suppliers
+    where neq is null
+),
+
+awards as (
+    select a.supplier_key, a.postal_code, a.award_date_utc
+    from {{ ref('stg_seao__adjudications') }} as a
+    inner join name_suppliers as s on s.supplier_key = a.supplier_key
+),
+
+-- 1 NAME: record (normalized name): consortium flag, period seen in SEAO
+records as (
+    select
+        s.normalized_name,
+        boolor_agg(s.is_consortium_name) as is_consortium,
+        coalesce(min(a.first_award_date), min(s.first_seen_week_start)) as first_date,
+        coalesce(max(a.last_award_date), max(s.last_seen_week_start)) as last_date
+    from name_suppliers as s
+    left join (
+        select supplier_key, min(award_date_utc)::date as first_award_date, max(award_date_utc)::date as last_award_date
+        from awards
+        group by supplier_key
+    ) as a on a.supplier_key = s.supplier_key
+    group by s.normalized_name
+),
+
+seao_postal_codes as (
+    select distinct normalized_name, postal_code
+    from (
+        select s.normalized_name, replace(upper(p.postal_code), ' ', '') as postal_code
+        from name_suppliers as s
+        inner join (
+            select supplier_key, postal_code from name_suppliers
+            union all
+            select supplier_key, postal_code from awards
+        ) as p on p.supplier_key = s.supplier_key
+    )
+    where regexp_like(postal_code, '[A-Z][0-9][A-Z][0-9][A-Z][0-9]')
 ),
 
 req_names as (
     select
         neq,
         is_legal_name,
+        is_current,
         {{ normalize_name('name') }} as normalized_name
     from {{ ref('stg_req__noms') }}
+    where normalized_name in (select normalized_name from name_suppliers)
 ),
 
 req_keys as (
@@ -37,23 +101,118 @@ req_keys as (
         min(neq) as req_neq
     from req_names
     where normalized_name <> ''
-        and normalized_name in (select normalized_name from suppliers where neq is null)
     group by normalized_name
+),
+
+-- 1 (NAME: record, REQ NEQ) sharing the normalized name, for the records not resolved by name_exact
+candidates as (
+    select
+        n.normalized_name,
+        n.neq,
+        k.req_neq_count,
+        k.req_legal_neq_count,
+        rec.is_consortium,
+        rec.first_date,
+        rec.last_date,
+        boolor_agg(n.is_legal_name) as has_legal_name,
+        boolor_agg(n.is_legal_name and n.is_current) as has_current_legal_name,
+        any_value(e.is_active) as is_active,
+        any_value(coalesce(e.registration_date, e.incorporation_date)) as registration_date,
+        any_value(e.status_date) as status_date
+    from req_names as n
+    inner join req_keys as k on k.normalized_name = n.normalized_name
+    inner join records as rec on rec.normalized_name = n.normalized_name
+    left join {{ ref('stg_req__entreprises') }} as e on e.neq = n.neq
+    where not (k.req_neq_count = 1 and k.req_legal_neq_count = 1)
+    group by all
+),
+
+candidates_postal as (
+    select
+        c.*,
+        exists (
+            select 1
+            from seao_postal_codes as sp
+            inner join {{ ref('int_req__postal_codes') }} as rp on rp.postal_code = sp.postal_code
+            where sp.normalized_name = c.normalized_name
+                and rp.neq = c.neq
+        ) as shares_postal_code,
+        -- the NEQ existed during the whole SEAO period of the record
+        coalesce(c.registration_date <= c.first_date, false)
+        and (c.is_active or coalesce(c.status_date >= c.last_date, false)) as covers_period
+    from candidates as c
+),
+
+tiebreaks as (
+    select
+        normalized_name,
+        -- several NEQs: current legal name + registered
+        iff(
+            any_value(req_neq_count) >= 2 and count_if(has_current_legal_name and is_active) = 1,
+            max(iff(has_current_legal_name and is_active, neq, null)),
+            null
+        ) as status_neq,
+        -- several NEQs: common postal code (consortiums: their own legal name only)
+        iff(
+            any_value(req_neq_count) >= 2
+            and count_if(shares_postal_code and (has_legal_name or not is_consortium)) = 1,
+            max(iff(shares_postal_code and (has_legal_name or not is_consortium), neq, null)),
+            null
+        ) as postal_neq,
+        -- only an "autre nom" of one NEQ: common postal code, no consortium
+        iff(
+            any_value(req_neq_count) = 1 and any_value(req_legal_neq_count) = 0
+            and not any_value(is_consortium) and count_if(shares_postal_code) = 1,
+            max(iff(shares_postal_code, neq, null)),
+            null
+        ) as other_name_neq
+    from candidates_postal
+    group by normalized_name
+),
+
+resolved_records as (
+    select
+        t.normalized_name,
+        case
+            when t.other_name_neq is not null then 'other_name_postal'
+            when t.status_neq is not null and (t.postal_neq is null or t.postal_neq = t.status_neq)
+                then 'name_tiebreak_status'
+            when t.status_neq is null and t.postal_neq is not null then 'name_tiebreak_postal'
+            -- conflict: the record's dates decide
+            when cs.covers_period and not cp.covers_period then 'name_tiebreak_status'
+            when cp.covers_period and not cs.covers_period then 'name_tiebreak_postal'
+        end as match_method,
+        t.status_neq,
+        t.postal_neq,
+        t.other_name_neq,
+        t.status_neq <> t.postal_neq as is_tiebreak_conflict
+    from tiebreaks as t
+    left join candidates_postal as cs on cs.normalized_name = t.normalized_name and cs.neq = t.status_neq
+    left join candidates_postal as cp on cp.normalized_name = t.normalized_name and cp.neq = t.postal_neq
 ),
 
 matched as (
     select
         s.*,
-        r.req_neq_count,
-        r.req_legal_neq_count,
+        k.req_neq_count,
         case
             when s.neq is not null then 'neq'
-            when r.req_neq_count = 1 and r.req_legal_neq_count = 1 then 'name_exact'
+            when k.req_neq_count = 1 and k.req_legal_neq_count = 1 then 'name_exact'
+            when r.match_method is not null then r.match_method
             else 'unmatched'
         end as match_method,
-        r.req_neq
+        case
+            when k.req_neq_count = 1 and k.req_legal_neq_count = 1 then k.req_neq
+            when r.match_method = 'other_name_postal' then r.other_name_neq
+            when r.match_method = 'name_tiebreak_status' then r.status_neq
+            when r.match_method = 'name_tiebreak_postal' then r.postal_neq
+        end as req_neq,
+        r.is_tiebreak_conflict
     from suppliers as s
-    left join req_keys as r
+    left join req_keys as k
+        on k.normalized_name = s.normalized_name
+        and s.neq is null
+    left join resolved_records as r
         on r.normalized_name = s.normalized_name
         and s.neq is null
 )
@@ -62,12 +221,14 @@ select
     supplier_key,
     name as seao_name,
     normalized_name,
-    case match_method
-        when 'neq' then neq
-        when 'name_exact' then req_neq
-        else 'NAME:' || normalized_name
+    case
+        when match_method = 'neq' then neq
+        when match_method = 'unmatched' then 'NAME:' || normalized_name
+        else req_neq
     end as organisation_key,
     match_method,
     -- NAME: suppliers only: number of REQ NEQs whose normalized name (any type) equals this one (0 = none)
-    iff(neq is null, coalesce(req_neq_count, 0), null) as req_candidate_count
+    iff(neq is null, coalesce(req_neq_count, 0), null) as req_candidate_count,
+    -- NAME: suppliers only: the status and postal tie-breaks gave two different NEQs (resolved by dates or left unmatched)
+    iff(neq is null, coalesce(is_tiebreak_conflict, false), null) as is_tiebreak_conflict
 from matched

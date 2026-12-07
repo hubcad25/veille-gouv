@@ -8,7 +8,9 @@
 -- Buyers stay as attributes (buyer_id, buyer_name): their SEAO ids are per buying unit and not stable (3 625 ids
 -- for 2 222 names), so they are not organisations of dim_organisation yet.
 -- organisation_key is the resolved supplier (int_organisation__name_matches): an award published without NEQ
--- joins the NEQ organisation when its name matches exactly (match_method = 'name_exact').
+-- joins the NEQ organisation when its name matches exactly (match_method = 'name_exact'), through a tie-break
+-- between several NEQs (name_tiebreak_status, name_tiebreak_postal) or an other name confirmed by postal code
+-- (other_name_postal).
 
 with adjudications as (
     select *

@@ -16,12 +16,12 @@ models:
                 to: ref('dim_organisation')
                 field: organisation_key
       - name: match_method
-        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), unmatched (NAME: key)."
+        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), name_tiebreak_status (several NEQs, the only registered one with it as current legal name), name_tiebreak_postal (several NEQs, the only one with a common postal code), other_name_postal (other name of one NEQ + common postal code), unmatched (NAME: key)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'unmatched']
       - name: seao_supplier_key
         description: "Supplier key as published (stg_seao__adjudications.supplier_key), before resolution."
         data_tests: [not_null]
@@ -46,7 +46,7 @@ models:
     description: "1 organisation seen in a source (for now: SEAO suppliers), REQ fields when its NEQ is in the latest snapshot."
     columns:
       - name: organisation_key
-        description: "NEQ (published in SEAO or found by exact legal-name match), else NAME: + normalized name (int_organisation__name_matches)."
+        description: "NEQ (published in SEAO or found by name in the REQ: exact legal name, tie-break, other name + postal code), else NAME: + normalized name (int_organisation__name_matches)."
         data_tests: [unique, not_null]
       - name: neq
         data_tests: [unique, valid_neq]

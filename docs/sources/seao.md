@@ -145,6 +145,14 @@ Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 17
 - **Noms qui désignent une division ou une adresse** (« WSP CANADA INC. - LAVAL », « Hydro-Québec VP Affaires publiques ») : aucune clé égale, laissés à l'étape suivante.
 - **Restent sans NEQ** : 17 182 fiches regroupées en 15 282 organisations `NAME:` (32 185 adjudications, 15,2 G$) ; 1 791 de ces fiches ont plusieurs NEQ candidats (`req_candidate_count` > 1), à départager plus tard ; 847 autres n'égalent qu'un « autre nom » d'un seul NEQ et sont exclues à cause des faux positifs (environ 1/3 sur 40, `docs/sources/req.md`), à reprendre avec une confirmation (code postal).
 
+### 2.1 quinquies Constaté au départage et à la confirmation par code postal (3.2c, 2026-12-07)
+
+- **Codes postaux SEAO** : écrits avec ou sans espace, en minuscules (« J1S 2z3 »), parfois absents ou d'un autre pays ; normalisés (majuscules, sans espace, format A9A9A9) avant comparaison. Une fiche `NAME:` a souvent plusieurs codes (un par dossier : « Teknika HBA » en a 3, « Dessau inc. » 5) : un seul en commun avec le REQ suffit.
+- **Rattachées en 3.2c** : 994 fiches `NAME:` (2 915 adjudications, 2,70 G$) : départage entre plusieurs NEQ 854 fiches (2,46 G$ ; Hydro-Québec 5 graphies, 0,15 G$), autre nom + code postal 140 fiches (0,24 G$ ; « CRT - L.A. Hébert Ltée », 0,11 G$ en 1 adjudication). Restent 14 288 organisations `NAME:` (29 270 adjudications, 12,5 G$).
+- **Noms de marque ou de division** publiés au lieu du nom de l'entreprise (« Johnson & Johnson Medtech », « Restauration PremiereAction » = FirstOnSite, « Figurr Collectif d'Architectes » = Rubin & Rotman) : retrouvés quand le REQ les a comme autre nom et que le code postal concorde.
+- **Consortiums** : jamais rattachés à une firme membre ; un consortium publié avec le nom légal de sa propre SEP est rattaché à celle-ci (« Consortium Genivar / Teknika HBA »).
+
+
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 
 Trois types de fichiers par période (mensuel) :

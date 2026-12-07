@@ -1,9 +1,9 @@
 -- 1 row = 1 organisation seen in a source: for now every SEAO supplier (party "supplier" or awarded),
 -- enriched with the REQ when its NEQ is known. The REQ alone does not create rows (2+ M companies, mostly
 -- never seen in SEAO or lobbying); lobby organisations join the spine at step 4.
--- organisation_key comes from int_organisation__name_matches (step 3, easy pass): the NEQ when SEAO gives it or
--- when the normalized name equals a legal name of exactly one REQ NEQ, else "NAME:" + normalized name
--- (individuals, foreign suppliers, ambiguous names). Several SEAO supplier keys can share one organisation
+-- organisation_key comes from int_organisation__name_matches (step 3): the NEQ when SEAO gives it or when the
+-- normalized name leads to one REQ NEQ (exact legal name, tie-break by status or postal code, other name confirmed
+-- by postal code), else "NAME:" + normalized name (individuals, foreign suppliers, ambiguous names). Several SEAO supplier keys can share one organisation
 -- (seao_key_count): seao_* fields come from the main one (the NEQ record first, then the one in the most cases);
 -- counts are summed (seao_ocid_count can count a case twice when two merged spellings appear in it).
 -- NEQs missing from the latest REQ ZIP (is_in_req = false) are kept with null req_* fields; once the REQ API

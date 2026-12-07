@@ -78,6 +78,14 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - **Entreprises individuelles** : leur nom légal est anonymisé dans les données ouvertes, elles ne peuvent être trouvées que par un autre nom : aucune n'est liée en passe exacte.
 - **Consortiums inscrits** : les SEP et « Groupements de personnes » ont leur propre NEQ et leur nom légal est celui publié au SEAO. Certaines firmes inscrivent aussi des noms de consortiums comme autres noms (Stantec : « Consortium Stantec / Cima + »…) : non liés (autre nom), à trancher en 3.2b.
 
+## 2 quater. Constaté au départage et à la confirmation par code postal (3.2c, 2026-12-07, `int_req__postal_codes`)
+
+- **Codes postaux** : siège (`ADR_DOMCL_LIGN2..4_ADR`) et établissements (`REQ_ESTABLISHMENT.LIGN2..4_ADR`), le code est en fin de ligne, souvent sans espace (`H1J1Z1`), parfois après la ville sur la même ligne (« Markham, (Ontario) L3R0T5 ») ; 2,1 M paires NEQ × code pour 2,0 M NEQ (1,94 M du siège, 0,25 M des établissements). Les établissements comptent : « Sintra inc. - région Estrie » n'est retrouvé (Groupe Colas Québec) que par l'adresse d'un établissement.
+- **Organismes publics « Non immatriculée »** : Hydro-Québec, les villes (Lévis, Gatineau), les cégeps, les MRC, la Société canadienne des postes ont un NEQ mais le statut « Non immatriculée » (ni immatriculée ni radiée). Le départage « nom légal actuel + immatriculée » les rate ; le code postal les trouve. Le statut actif n'est donc jamais exigé pour un lien par code postal.
+- **Même nom réimmatriculé après radiation** : une même entreprise réapparaît sous un nouveau NEQ avec le même nom légal (« Mosaic 3D inc. » 2007–2014 puis 2014– ; « BMT Canada Ltd. » 1997–2018 puis 2018– ; « Claude Miville inc. » : 4 NEQ successifs). 49 fiches SEAO tombent sur deux NEQ différents selon la règle (statut ou code postal) ; tranché par les dates d'immatriculation et de radiation (`DAT_IMMAT`, `DAT_STAT_IMMAT`) face aux dates d'adjudication (41), sinon pas de lien (8).
+- **Autres noms anciens d'une entreprise radiée ou renommée** : « Dessau inc. » est aujourd'hui l'ancien nom légal de « 9186-7705 Québec inc. » (radiée 2013) ; « Teknika HBA » est un nom des Services EXP, qui l'a absorbée. Le lien est juste au sens du REQ, mais l'organisation affichée porte le nom actuel.
+
+
 ## 2 quater. Réponse du Registraire et plan ZIP + API (2026-12-07)
 
 - Demande du 2026-12-04 (`groupe.pilotage@req.gouv.qc.ca`) : déposer le ZIP sur Données Québec, ou une adresse accessible par script.

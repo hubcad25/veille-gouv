@@ -15,7 +15,7 @@ zones <- tribble(
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5, -2.9,   8.0,   "#dcfce7", "#16a34a", FALSE,
   "staging", "STAGING",                    "vues · dbt_build.yml",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
-  "int",     "Résolution",                 "table dans STAGING",                    16.2,  20.6,  2.6,   5.2,   "#eef2ff", "#6366f1", FALSE,
+  "int",     "Résolution",                 "tables dans STAGING",                   16.2,  20.6,  0.4,   5.2,   "#eef2ff", "#6366f1", FALSE,
   "marts",   "MARTS",                      "tables · dbt_build.yml",       21.3,  24.1,  1.55,  6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
@@ -41,7 +41,8 @@ nodes <- tribble(
   "etab",    14.0, 5.5,  3.4, 1.0,  "stg_req__etablissements",  "adresses, activité",                            "white",   "#334155", TRUE,
   "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__fournisseurs",  "autre source (SEAO)",                           "white",   muted,     FALSE,
   "health",  14.0, 9.3,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "REQ : % NEQ SEAO inconnus\n(> 2 %) ou âge > 90 j", "white",   "#334155", FALSE,
-  "match",   18.4, 4.2,  4.2, 1.0,  "int_organisation__name_matches", "nom SEAO = nom légal\nd'un seul NEQ → ce NEQ", "white", "#334155", FALSE,
+  "postal",  18.4, 1.75, 4.2, 1.1,  "int_req__postal_codes",    "1 ligne = NEQ × code postal\nsiège + établissements", "white", "#334155", FALSE,
+  "match",   18.4, 4.2,  4.2, 1.3,  "int_organisation__name_matches", "nom SEAO → 1 NEQ (exact,\ndépartage, autre nom)\nconfirmé par code postal", "white", "#334155", FALSE,
   "dim",     22.7, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
   "app",     25.8, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n+ carte REQ",                    "white",   "#334155", FALSE
 )
@@ -64,7 +65,10 @@ edges <- list(
   list(from = "tables",  to = "ent",     path = elbow(R("tables", -0.4), L("ent"), 11.8)),
   list(from = "tables",  to = "noms",    path = elbow(R("tables", 0), L("noms"), 11.8)),
   list(from = "tables",  to = "etab",    path = elbow(R("tables", 0.4), L("etab"), 11.8)),
-  list(from = "ent",     to = "dim",     path = elbow(R("ent"), L("dim", -0.35), 21.0), label = "NEQ", lx = 18.4, ly = 2.0),
+  list(from = "ent",     to = "dim",     path = elbow(R("ent", 0.45), L("dim", -0.35), 21.0), label = "NEQ", lx = 16.9, ly = 2.45),
+  list(from = "ent",     to = "postal",  path = list(R("ent", -0.25), L("postal", 0))),
+  list(from = "tables",  to = "postal",  path = list(R("tables", -0.7), c(11.65, 3.7), c(11.65, 0.2), c(16.9, 0.2), T("postal", -1.5)), label = "ESTABLISHMENT", lx = 14.0, ly = 0.2),
+  list(from = "postal",  to = "match",   path = list(B("postal"), T("match"))),
   list(from = "noms",    to = "match",   path = list(R("noms"), L("match", -0.3))),
   list(from = "noms",    to = "ent",     path = list(T("noms"), B("ent")), label = "meilleur nom", lx = 14.0, ly = 2.95),
   list(from = "autres",  to = "match",   path = elbow(R("autres", -0.2), L("match", 0.3), 16.05), col = muted),
