@@ -26,7 +26,7 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
 <script>
   import { formatMoneyShort, formatInt } from "../lib/format";
 
-  type Entry = { kind: "org" | "buyer"; href: string; name: string; other: string[]; meta: string; keys: string; n: number; total: number | null };
+  type Entry = { kind: "org" | "buyer"; href: string; name: string; other: string[]; meta: string; hasNeq: boolean; keys: string; n: number; total: number | null };
 
   const norm = (s: string) =>
     s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
@@ -47,12 +47,21 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
     return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   }
 
-  function item(e: Entry, terms: string[]) {
+  // Homonym key: name without case, accents, punctuation and legal form ("Microsoft Canada inc." = "MICROSOFT CANADA CO.").
+  const LEGAL_FORMS = /\b(inc|incorporated|ltee|ltd|limitee|co|corp|corporation|compagnie|cie|senc|sencrl|srl|sec|enr|llp|lp)\b/g;
+  // Single letters are dropped too, so dotted forms ("S.E.N.C.R.L./S.R.L.") vanish like the others.
+  const baseName = (s: string) =>
+    norm(s).replace(LEGAL_FORMS, " ").replace(/\b[a-z]\b/g, " ").replace(/\s+/g, " ").trim();
+
+  function item(e: Entry, terms: string[], alt = false) {
     const otherMatch = e.other.find((o) => terms.every((t) => norm(o).includes(t)));
-    return `<li><a href="${e.href}">
+    const partial = e.kind === "org" && !e.hasNeq
+      ? '<span class="badge probable">Fiche partielle : sans NEQ</span> '
+      : "";
+    return `<li class="${alt ? "alt" : ""}"><a href="${e.href}">
       <span class="r-name">${escape(e.name)}</span>
       ${otherMatch && !terms.every((t) => norm(e.name).includes(t)) ? `<span class="small muted">aussi connu comme ${escape(otherMatch)}</span>` : ""}
-      <span class="r-meta small muted">${escape(e.meta)}</span>
+      <span class="r-meta small muted">${partial}${escape(e.meta)}</span>
       <span class="r-figs"><span class="money">${formatMoneyShort(e.total)}</span><span class="small muted">${formatInt(e.n)} contrats${e.kind === "buyer" ? " accordés" : " obtenus"}</span></span>
     </a></li>`;
   }
@@ -76,14 +85,42 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
       .sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
     count.hidden = true;
     const html = GROUPS.map((g) => {
-      const items = hits.filter((e) => e.kind === g.kind).slice(0, 10);
-      return items.length
-        ? `<li class="group"><h2>${g.title} <span class="small muted">· ${g.hint}</span></h2><ol>${items.map((e) => item(e, terms)).join("")}</ol></li>`
+      const clusters = homonyms(hits.filter((e) => e.kind === g.kind), q).slice(0, 10);
+      return clusters.length
+        ? `<li class="group"><h2>${g.title} <span class="small muted">· ${g.hint}</span></h2><ol>${clusters.map((c) => cluster(c, terms)).join("")}</ol></li>`
         : "";
     }).join("");
     list.innerHTML = html || `<li class="empty muted">Aucun résultat dans cet échantillon.</li>`;
   }
 
+
+  // Groups hits sharing a homonym key. In each group: NEQ records first, then the name matching what was typed,
+  // then the largest total; records without NEQ last. Groups are ordered by their largest total.
+  function homonyms(hits: Entry[], q: string): Entry[][] {
+    const groups = new Map<string, Entry[]>();
+    for (const e of hits) {
+      const key = e.kind === "org" ? baseName(e.name) : `${e.kind}:${e.name}`;
+      groups.set(key, [...(groups.get(key) ?? []), e]);
+    }
+    const best = (c: Entry[]) => Math.max(...c.map((e) => e.total ?? 0));
+    return [...groups.values()]
+      .map((c) =>
+        c.sort(
+          (a, b) =>
+            Number(b.hasNeq) - Number(a.hasNeq) ||
+            Number(norm(b.name) === q) - Number(norm(a.name) === q) ||
+            (b.total ?? 0) - (a.total ?? 0),
+        ),
+      )
+      .sort((a, b) => best(b) - best(a));
+  }
+
+  function cluster(c: Entry[], terms: string[]) {
+    if (c.length === 1) return item(c[0], terms);
+    return item(c[0], terms) +
+      `<li class="alt-head small muted">${c.length - 1} autre${c.length > 2 ? "s" : ""} fiche${c.length > 2 ? "s" : ""} au nom semblable : vérifiez le NEQ</li>` +
+      c.slice(1).map((e) => item(e, terms, true)).join("");
+  }
 
   input.addEventListener("input", run);
   document.querySelectorAll<HTMLButtonElement>(".example").forEach((b) =>
@@ -116,6 +153,10 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
   .results :global(.group) { border: 0; margin-bottom: 16px; }
   .results :global(.group h2) { font-size: 1rem; margin: 16px 0 4px; padding-bottom: 4px; }
   .results :global(ol li) { border-bottom: 1px solid var(--border); }
+  .results :global(li.alt-head) { border-bottom: 0; padding: 4px 4px 0 20px; }
+  .results :global(li.alt) { margin-left: 20px; }
+  .results :global(li.alt a) { padding: 6px 4px; }
+  .results :global(li.alt .r-name) { font-weight: 500; }
   .results :global(a) {
     display: grid;
     grid-template-columns: 1fr auto;

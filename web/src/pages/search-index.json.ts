@@ -9,7 +9,9 @@ export function GET() {
     other: [...new Set([o.seao_name, o.req_legal_name, ...o.other_names.map((n) => n.name)])].filter(
       (n): n is string => !!n && n !== o.name,
     ),
-    meta: [o.seao_locality, o.neq ? `NEQ ${o.neq}` : "sans NEQ"].filter(Boolean).join(" · "),
+    // NEQ, status and city first: they are what tells homonyms apart (3 Deloitte, 3 Microsoft Canada)
+    meta: o.neq ? [`NEQ ${o.neq}`, o.req_status, o.seao_locality].filter(Boolean).join(" · ") : o.seao_locality ?? "",
+    hasNeq: !!o.neq,
     keys: o.neq ?? "",
     n: o.contract_count,
     total: o.total_amount,
@@ -20,6 +22,7 @@ export function GET() {
     name: b.buyer_name,
     other: [],
     meta: b.is_municipal ? "Organisme municipal" : "Organisme public",
+    hasNeq: false,
     keys: "",
     n: b.contract_count,
     total: b.total_amount,
