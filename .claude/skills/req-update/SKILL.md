@@ -1,6 +1,6 @@
 ---
 name: req-update
-description: Télécharge le ZIP des données ouvertes du Registre des entreprises (REQ) dans Chrome, le charge dans Snowflake (RAW.REQ_*) avec scripts/req_load.py, puis ferme l'issue « REQ à jour ». À utiliser quand l'utilisateur tape /req-update ou demande de mettre à jour le REQ.
+description: Télécharge le ZIP des données ouvertes du Registre des entreprises (REQ) dans Chrome, le charge dans Snowflake (RAW.REQ_*) avec scripts/req_load.py, puis ferme l'issue « REQ à jour » et lance dbt_build.yml. À utiliser quand l'utilisateur tape /req-update ou demande de mettre à jour le REQ.
 ---
 
 # /req-update : nouveau snapshot REQ
@@ -46,6 +46,8 @@ Pourquoi Chrome : le site du Registraire est protégé par Cloudflare, qui bloqu
      | xargs -r -I{} gh issue close {} -c "Snapshot REQ chargé par /req-update."
    ```
 
-6. **Ranger** : mettre les ZIP `~/Downloads/JeuDonnees*.zip` à la corbeille (`gio trash`) ; les CSV sont conservés compressés dans le stage `REQ_FILES`. Fermer les onglets.
+6. **Lancer dbt** : `gh workflow run dbt_build.yml`, puis `gh run watch "$(gh run list --workflow dbt_build.yml --limit 1 --json databaseId -q '.[0].databaseId')" --exit-status` (environ 5 min). Un échec ouvre l'issue « Pipeline en échec : dbt build ».
 
-7. **Rapport** (court) : date du snapshot, lignes par table, contrôles OK ou non, issue fermée.
+7. **Ranger** : mettre les ZIP `~/Downloads/JeuDonnees*.zip` à la corbeille (`gio trash`) ; les CSV sont conservés compressés dans le stage `REQ_FILES`. Fermer les onglets.
+
+8. **Rapport** (court) : date du snapshot, lignes par table, contrôles OK ou non, issue fermée, dbt build OK ou non.

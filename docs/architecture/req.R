@@ -13,9 +13,9 @@ zones <- tribble(
   "gha",     "GitHub Actions",             "chaque jour",                           3.6,   7.0,   8.0,  10.3,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",      "Snowflake · VEILLE_GOUV",    NA,                                      7.4,  19.5,  -3.55, 10.5,   NA,        "#0ea5e9", FALSE,
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5, -2.9,   8.0,   "#dcfce7", "#16a34a", FALSE,
-  "staging", "STAGING",                    "nettoyé, typé · dbt (vues)",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
+  "staging", "STAGING",                    "vues · dbt_build.yml",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
-  "marts",   "MARTS",                      "prêt à consulter · dbt (tables)",       16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", FALSE
+  "marts",   "MARTS",                      "tables · dbt_build.yml",       16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------

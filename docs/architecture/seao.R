@@ -11,9 +11,9 @@ zones <- tribble(
   "gha",       "GitHub Actions",            "lundi + mardi 9 h",                         3.6,   7.0,   1.7,  10.1,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",        "Snowflake · VEILLE_GOUV",   NA,                                          7.4,  19.5,  -0.25,  10.5,   NA,        "#0ea5e9", FALSE,
   "raw",       "RAW",                       "tel que reçu · étape 1 (fait)", 7.7, 11.5, 0.4,   7.6,   "#dcfce7", "#16a34a", FALSE,
-  "staging",   "STAGING",                   "nettoyé, typé · dbt (vues)",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
-  "mon",       "Surveillance",              "MARTS · vue SQL (dbt à l'étape 2)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
-  "marts",     "MARTS",                     "prêt à consulter · dbt (tables)",     16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", FALSE
+  "staging",   "STAGING",                   "vues · dbt_build.yml",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
+  "mon",       "Surveillance",              "MARTS · vue SQL (hors dbt)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
+  "marts",     "MARTS",                     "tables · dbt_build.yml",     16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -23,7 +23,7 @@ nodes <- tribble(
   "hebdo",    1.7,  3.2,  2.6, 1.1,  "hebdo_*.json",             "1 fichier / semaine\n319 depuis 2021",         "white",   "#334155", FALSE,
   "sync",     5.3,  3.2,  3.0, 1.1,  "seao_sync.py",             "télécharge ce qui manque\nJSON → 1 ligne / release", "white", "#334155", FALSE,
   "checks",   5.3,  9.1,  3.0, 1.1,  "ingestion_checks.py",      "fraîcheur, empreinte,\njournal = table, doublons", "white", "#334155", FALSE,
-  "issue",    1.7,  9.1,  2.6, 1.1,  "Issue « pipeline »",       "ouverte sur GitHub\nsi un contrôle échoue",   "#fee2e2", "#dc2626", FALSE,
+  "issue",    1.7,  9.1,  2.6, 1.1,  "Issue « pipeline »",       "si un contrôle\nou dbt build échoue",   "#fee2e2", "#dc2626", FALSE,
   "stage",    9.6,  2.0,  3.4, 1.1,  "SEAO_FILES  (stage)",      "dossier de fichiers\nseao/<date>/*.ndjson.gz", "#fefce8", "#a16207", FALSE,
   "weekly",   9.6,  4.3,  3.4, 1.1,  "SEAO_WEEKLY  (table)",     "1 ligne = 1 release\nJSON brut + file_name",  "white",   "#334155", FALSE,
   "log",      9.6,  6.5,  3.4, 1.1,  "INGESTION_LOG  (table)",   "1 ligne = 1 chargement\nstatut, lignes, empreinte", "white", "#334155", FALSE,

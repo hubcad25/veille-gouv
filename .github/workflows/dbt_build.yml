@@ -1,0 +1,67 @@
+# 2.6 dbt build (STAGING views + MARTS tables + tests) after each new load: automatically after a
+# successful SEAO sync, manually (workflow_dispatch) at the end of /req-update.
+name: dbt build
+
+on:
+  workflow_run:
+    workflows: ["SEAO sync"]
+    types: [completed]
+  workflow_dispatch:
+    inputs:
+      simulate_failure:
+        description: "Fail the build on purpose (tests the pipeline alert)"
+        type: boolean
+        default: false
+
+permissions:
+  contents: read
+  issues: write
+
+# Never two builds at once; a build queued behind a running one waits instead of cancelling it
+concurrency:
+  group: dbt-build
+
+jobs:
+  build:
+    if: github.event_name == 'workflow_dispatch' || github.event.workflow_run.conclusion == 'success'
+    runs-on: ubuntu-latest
+    environment: snowflake
+    timeout-minutes: 60
+    defaults:
+      run:
+        working-directory: dbt
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Write Snowflake key
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/transformer_rsa_key.p8"
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/transformer_rsa_key.p8"
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_TRANSFORMER_PRIVATE_KEY }}
+      - name: dbt build
+        shell: bash
+        run: |
+          uv run dbt build --profiles-dir . ${SIMULATE:+--vars '{simulate_failure: true}'} 2>&1 | tee "$RUNNER_TEMP/dbt.txt"
+        env:
+          SIMULATE: ${{ inputs.simulate_failure && '1' || '' }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/transformer_rsa_key.p8
+      # Same alert as seao_sync.yml: one open issue per workflow, labelled "pipeline"
+      - name: Alert
+        if: failure()
+        run: |
+          title="Pipeline en échec : $GITHUB_WORKFLOW"
+          log="$(grep -E 'ERROR|FAIL|Completed with|Done\.' "$RUNNER_TEMP/dbt.txt" 2>/dev/null | tail -n 40 || true)"
+          body="$(printf 'Run : %s\nDéclenché par : %s\n\n```\n%s\n```' "$RUN_URL" "$TRIGGER" "${log:-dbt failed before building, see run log.}")"
+          gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
+          issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --label pipeline --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+          TRIGGER: ${{ github.event_name == 'workflow_run' && format('SEAO sync {0}', github.event.workflow_run.html_url) || 'manuel (workflow_dispatch)' }}
