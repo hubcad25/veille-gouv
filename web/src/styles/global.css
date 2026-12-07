@@ -82,29 +82,20 @@ h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom
   cursor: help;
   vertical-align: middle;
 }
-.info::after {
-  content: attr(data-tip);
-  position: absolute;
-  bottom: calc(100% + 8px);
-  left: 50%;
-  transform: translateX(-50%);
-  width: max-content;
-  max-width: min(300px, 80vw);
+/* Tooltip box: one element, position fixed, placed by the script in Base.astro, so it is never clipped
+   by a scrolling table or hidden under a sticky header. */
+#tip {
+  position: fixed;
+  z-index: 1000;
+  max-width: min(300px, calc(100vw - 16px));
   padding: 8px 10px;
   background: var(--text);
   color: var(--bg);
   border-radius: var(--radius);
   font-size: 0.8rem;
-  font-weight: 400;
   line-height: 1.4;
-  text-align: left;
-  white-space: normal;
-  z-index: 10;
-  visibility: hidden;
-  opacity: 0;
-  transition: opacity 0.1s;
+  pointer-events: none;
 }
-.info:hover::after, .info:focus::after { visibility: visible; opacity: 1; }
 
 .badge {
   display: inline-block;
