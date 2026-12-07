@@ -117,6 +117,7 @@ h2 { font-size: 1.25rem; margin: 40px 0 12px; padding-bottom: 6px; border-bottom
   white-space: nowrap;
 }
 .badge.probable { background: var(--probable-bg); color: var(--probable); }
+.badge.check { background: var(--probable-bg); color: var(--probable); font-weight: 600; }
 .badge.inactive { background: var(--bg-soft); color: var(--text-muted); }
 
 /* Tables: dense, sortable */

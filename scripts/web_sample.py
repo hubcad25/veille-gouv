@@ -11,6 +11,8 @@ service user (the loader role has no rights on MARTS).
 Lobbying is fully fictional (no Carrefour Lobby data): fake lobbyists and firms, institutions taken from
 each organisation's real buyers, dates a few months before a real award, so the "lobbying before this
 contract" display can be exercised. Every mandate has is_simulated = true.
+Totals exclude amounts flagged is_amount_outlier (e.g. a 6 000 036 046 $ toilet paper contract): counted apart
+in outlier_count / outlier_amount and shown "à vérifier" on the site.
 """
 
 import json
@@ -31,7 +33,7 @@ SEED = 20261207
 
 SELECTION = """
 with stats as (
-    select organisation_key, count(*) as n, sum(amount) as total
+    select organisation_key, count(*) as n, sum(iff(is_amount_outlier, 0, amount)) as total
     from MARTS.FCT_CONTRAT
     group by 1
 ),
@@ -64,10 +66,12 @@ select o.organisation_key, o.neq, o.name, o.name_source, o.is_in_req, o.seao_nam
     o.req_incorporation_date, o.req_legal_form, o.req_employees_range, o.req_activity,
     o.req_address_line1, o.req_address_line2, o.req_address_line3, o.req_snapshot_date,
     count(*) as contract_count,
-    sum(c.amount) as total_amount,
-    sum(iff(c.is_direct_award, c.amount, 0)) as direct_award_amount,
+    sum(iff(c.is_amount_outlier, 0, c.amount)) as total_amount,
+    sum(iff(c.is_direct_award and not c.is_amount_outlier, c.amount, 0)) as direct_award_amount,
     count_if(c.is_direct_award) as direct_award_count,
     count_if(c.is_direct_award is not null) as known_method_count,
+    count_if(c.is_amount_outlier) as outlier_count,
+    sum(iff(c.is_amount_outlier, c.amount, 0)) as outlier_amount,
     min(c.award_date_utc) as first_award_utc,
     max(c.award_date_utc) as last_award_utc,
     max(c.last_seen_week_start) as seao_last_seen_week_start
@@ -78,11 +82,11 @@ group by all
 """
 
 TOP_BUYERS = """
-select organisation_key, buyer_name, count(*) as contract_count, sum(amount) as total_amount
+select organisation_key, buyer_name, count(*) as contract_count, sum(iff(is_amount_outlier, 0, amount)) as total_amount
 from MARTS.FCT_CONTRAT
 where organisation_key in (select organisation_key from picked)
 group by 1, 2
-qualify row_number() over (partition by organisation_key order by sum(amount) desc) <= 5
+qualify row_number() over (partition by organisation_key order by sum(iff(is_amount_outlier, 0, amount)) desc) <= 5
 """
 
 OTHER_NAMES = """
@@ -104,17 +108,19 @@ qualify row_number() over (partition by organisation_key order by award_date_utc
 
 # Buyers are keyed by name: their SEAO ids are per buying unit and not stable (see fct_contrat).
 BUYER_SELECTION = f"""
-select buyer_name from MARTS.FCT_CONTRAT group by 1 order by sum(amount) desc nulls last limit {BUYERS}
+select buyer_name from MARTS.FCT_CONTRAT group by 1 order by sum(iff(is_amount_outlier, 0, amount)) desc nulls last limit {BUYERS}
 """
 
 BUYER_STATS = """
 select buyer_name, max(buyer_is_municipal) as is_municipal,
     count(*) as contract_count,
-    sum(amount) as total_amount,
+    sum(iff(is_amount_outlier, 0, amount)) as total_amount,
     count_if(is_direct_award) as direct_award_count,
     count_if(is_direct_award is not null) as known_method_count,
-    sum(iff(is_direct_award, amount, 0)) as direct_award_amount,
+    sum(iff(is_direct_award and not is_amount_outlier, amount, 0)) as direct_award_amount,
     count(distinct organisation_key) as supplier_count,
+    count_if(is_amount_outlier) as outlier_count,
+    sum(iff(is_amount_outlier, amount, 0)) as outlier_amount,
     min(award_date_utc) as first_award_utc,
     max(award_date_utc) as last_award_utc
 from MARTS.FCT_CONTRAT
@@ -124,8 +130,8 @@ group by 1
 
 BUYER_YEARS = """
 select buyer_name, year(convert_timezone('UTC', 'America/Toronto', award_date_utc)) as year,
-    count(*) as contract_count, sum(amount) as total_amount,
-    count_if(is_direct_award) as direct_award_count, sum(iff(is_direct_award, amount, 0)) as direct_award_amount
+    count(*) as contract_count, sum(iff(is_amount_outlier, 0, amount)) as total_amount,
+    count_if(is_direct_award) as direct_award_count, sum(iff(is_direct_award and not is_amount_outlier, amount, 0)) as direct_award_amount
 from MARTS.FCT_CONTRAT
 where buyer_name in (select buyer_name from picked_buyers) and award_date_utc is not null
 group by 1, 2
@@ -133,12 +139,12 @@ group by 1, 2
 
 BUYER_SUPPLIERS = """
 select f.buyer_name, f.organisation_key, f.supplier_neq as neq, coalesce(o.name, max(f.supplier_name)) as name,
-    count(*) as contract_count, sum(f.amount) as total_amount, count_if(f.is_direct_award) as direct_award_count
+    count(*) as contract_count, sum(iff(f.is_amount_outlier, 0, f.amount)) as total_amount, count_if(f.is_direct_award) as direct_award_count
 from MARTS.FCT_CONTRAT f
 left join MARTS.DIM_ORGANISATION o using (organisation_key)
 where f.buyer_name in (select buyer_name from picked_buyers)
 group by f.buyer_name, f.organisation_key, f.supplier_neq, o.name
-qualify row_number() over (partition by f.buyer_name order by sum(f.amount) desc nulls last) <= 10
+qualify row_number() over (partition by f.buyer_name order by sum(iff(f.is_amount_outlier, 0, f.amount)) desc nulls last) <= 10
 """
 
 BUYER_CONTRACTS = f"""

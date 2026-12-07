@@ -34,6 +34,7 @@ import { formatDateLong } from "../lib/format";
           <th data-key="amount" class="num" aria-sort="descending">Montant total<Info tip="Somme des montants finaux des contrats retenus par les filtres." /></th>
           <th data-key="count" class="num">Contrats</th>
           <th data-key="direct" class="num">Gré à gré<Info tip="Part des contrats accordés sans appel d'offres, parmi ceux dont le mode est connu." /></th>
+          <th data-key="lobby" class="num">Après lobbying<Info tip="Contrats précédés d'un mandat de lobbying du fournisseur visant l'organisme (2 ans avant ; NEQ confirmé). Entre parenthèses : liens probables en plus. Une coïncidence de dates ne prouve aucun lien de cause." /></th>
           <th data-key="partners" class="num" id="partners-col">Organismes clients</th>
           <th id="top-col">Principal client</th>
         </tr>
@@ -44,7 +45,7 @@ import { formatDateLong } from "../lib/format";
   <nav id="pager" class="pager" aria-label="Pages"></nav>
   <p class="source">
     Source : SEAO, données au {formatDateLong(freshness.seao)}. Calculé sur l'échantillon du site, pas sur tous les contrats :
-    le classement est indicatif.
+    le classement est indicatif. Montants à vérifier exclus sauf si la case est cochée.
   </p>
 </Base>
 
@@ -54,7 +55,7 @@ import { formatDateLong } from "../lib/format";
   import { loadRows, readFilters, matches, orgLink, buyerLink, downloadCsv, renderPager, initChips, onFilterInput, type Row } from "../lib/contracts-client";
 
   type Mode = "supplier" | "buyer";
-  type Agg = { key: string; name: string; amount: number; count: number; known: number; directN: number; partners: Map<string, number>; top: string; directShare: number | null };
+  type Agg = { key: string; name: string; amount: number; count: number; known: number; directN: number; partners: Map<string, number>; top: string; directShare: number | null; lobbyN: number; lobbyProbableN: number };
 
   const PAGE = 50;
   const form = document.getElementById("filters") as HTMLFormElement;
@@ -80,13 +81,15 @@ import { formatDateLong } from "../lib/format";
       const key = mode === "supplier" ? r[3] : r[1];
       const partner = mode === "supplier" ? r[1] : r[3];
       let g = groups.get(key);
-      if (!g) groups.set(key, (g = { key, name: mode === "supplier" ? r[2] : r[1], amount: 0, count: 0, known: 0, directN: 0, partners: new Map(), top: "", directShare: null }));
+      if (!g) groups.set(key, (g = { key, name: mode === "supplier" ? r[2] : r[1], amount: 0, count: 0, known: 0, directN: 0, partners: new Map(), top: "", directShare: null, lobbyN: 0, lobbyProbableN: 0 }));
       g.amount += r[5] ?? 0;
       g.count += 1;
       if (r[6] != null) {
         g.known += 1;
         g.directN += r[6];
       }
+      if (r[9]) g.lobbyN += 1;
+      else if (r[10]) g.lobbyProbableN += 1;
       g.partners.set(partner, (g.partners.get(partner) ?? 0) + (r[5] ?? 0));
     }
     // Supplier names: keep one display name per organisation (the most recent row wins, rows are sorted by date desc).
@@ -100,7 +103,7 @@ import { formatDateLong } from "../lib/format";
   }
 
   function sort() {
-    const v = (g: Agg) => (sortKey === "amount" ? g.amount : sortKey === "count" ? g.count : sortKey === "direct" ? g.directShare ?? -1 : g.partners.size);
+    const v = (g: Agg) => (sortKey === "amount" ? g.amount : sortKey === "count" ? g.count : sortKey === "direct" ? g.directShare ?? -1 : sortKey === "lobby" ? g.lobbyN + g.lobbyProbableN / 1000 : g.partners.size);
     ranked.sort((a, b) => v(b) - v(a));
     page = 0;
     render();
@@ -121,10 +124,11 @@ import { formatDateLong } from "../lib/format";
       .slice(page * PAGE, (page + 1) * PAGE)
       .map((g, i) => `<tr>
         <td class="num muted">${page * PAGE + i + 1}</td>
-        <td>${mode === "supplier" ? orgLink(g.key, g.name) : buyerLink(g.name)}</td>
+        <td>${mode === "supplier" ? `${orgLink(g.key, g.name)}<br><span class="small muted">${/^\d{10}$/.test(g.key) ? `NEQ ${g.key}` : "sans NEQ"}</span>` : buyerLink(g.name)}</td>
         <td class="num money">${formatMoney(g.amount)}</td>
         <td class="num"><a href="${contractsUrl(mode === "supplier" ? { supplier: g.key } : { buyer: g.key })}">${formatInt(g.count)}</a></td>
         <td class="num">${formatPct(g.directShare)}</td>
+        <td class="num">${g.lobbyN || g.lobbyProbableN ? `${formatInt(g.lobbyN)}${g.lobbyProbableN ? ` <span class="muted">(+${formatInt(g.lobbyProbableN)})</span>` : ""}` : '<span class="muted">0</span>'}</td>
         <td class="num">${formatInt(g.partners.size)}</td>
         <td class="small">${topCell(g)}</td></tr>`)
       .join("");
@@ -159,8 +163,8 @@ import { formatDateLong } from "../lib/format";
   document.getElementById("export")!.addEventListener("click", () =>
     downloadCsv(
       `classement_${mode === "supplier" ? "fournisseurs" : "organismes"}_veille-gouv.csv`,
-      ["rang", mode === "supplier" ? "fournisseur" : "organisme_public", "neq", "montant_total", "contrats", "part_gre_a_gre", mode === "supplier" ? "organismes_clients" : "fournisseurs"],
-      ranked.map((g, i) => [i + 1, g.name, mode === "supplier" && /^\d{10}$/.test(g.key) ? g.key : "", g.amount, g.count, g.directShare == null ? "" : g.directShare.toFixed(3), g.partners.size]),
+      ["rang", mode === "supplier" ? "fournisseur" : "organisme_public", "neq", "montant_total", "contrats", "part_gre_a_gre", "contrats_apres_lobbying", "contrats_apres_lobbying_probable", mode === "supplier" ? "organismes_clients" : "fournisseurs"],
+      ranked.map((g, i) => [i + 1, g.name, mode === "supplier" && /^\d{10}$/.test(g.key) ? g.key : "", g.amount, g.count, g.directShare == null ? "" : g.directShare.toFixed(3), g.lobbyN, g.lobbyProbableN, g.partners.size]),
     ),
   );
 </script>

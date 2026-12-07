@@ -17,9 +17,14 @@ const mandates = mandatesOf(org.organisation_key);
 const directShare = org.known_method_count ? org.direct_award_count / org.known_method_count : null;
 const isTruncated = contracts.length < org.contract_count;
 const address = [org.req_address_line1, org.req_address_line2, org.req_address_line3].filter(Boolean).join(", ");
-const formerNames = org.other_names.filter((n) => !n.is_current);
+// Most recent first; long lists (Hydro-Québec, WSP: hundreds of names) are folded after the first 5.
+const NAMES_SHOWN = 5;
+const formerNames = org.other_names
+  .filter((n) => !n.is_current)
+  .sort((a, b) => (b.end_date ?? "").localeCompare(a.end_date ?? ""));
 const otherCurrentNames = org.other_names.filter((n) => n.is_current);
 const probableCount = mandates.filter((m) => m.link_method === "name").length;
+const hasLobbying = mandates.length > 0;
 const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
 const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org.req_snapshot_date)}`;
 ---
@@ -57,9 +62,12 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
       <span class="source">{formatDate(org.first_award_utc)} au {formatDate(org.last_award_utc)}</span>
     </div>
     <div class="figure">
-      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé. En dollars courants, taxes selon la déclaration de l'organisme." /></span>
+      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé. En dollars courants, taxes selon la déclaration de l'organisme. Montants à vérifier exclus : contrat et adjudication très différents au SEAO (facteur 100 ou plus)." /></span>
       <span class="fig-value money">{formatMoneyShort(org.total_amount)}</span>
       <span class="source">{formatMoney(org.total_amount)}</span>
+      {org.outlier_count > 0 && (
+        <span class="source"><span class="badge check">à vérifier</span> {formatInt(org.outlier_count)} montant{org.outlier_count > 1 ? "s" : ""} exclu{org.outlier_count > 1 ? "s" : ""} : {formatMoney(org.outlier_amount)}</span>
+      )}
     </div>
     <div class="figure">
       <span class="fig-label">De gré à gré<Info tip="Part des contrats accordés sans appel d'offres (« contrat de gré à gré » au SEAO), parmi les contrats dont le mode d'adjudication est connu." /></span>
@@ -76,14 +84,35 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
   ) : org.is_in_req ? (
     <dl class="identity">
       <dt>Nom légal</dt><dd>{org.req_legal_name ?? "—"}</dd>
-      {otherCurrentNames.length > 0 && (<><dt>Autres noms</dt><dd>{otherCurrentNames.map((n) => n.name).join(" · ")}</dd></>)}
+      {otherCurrentNames.length > 0 && (
+        <>
+          <dt>Autres noms</dt>
+          <dd>
+            {otherCurrentNames.slice(0, NAMES_SHOWN).map((n) => n.name).join(" · ")}
+            {otherCurrentNames.length > NAMES_SHOWN && (
+              <details class="more">
+                <summary>Voir les {otherCurrentNames.length - NAMES_SHOWN} autres</summary>
+                {otherCurrentNames.slice(NAMES_SHOWN).map((n) => n.name).join(" · ")}
+              </details>
+            )}
+          </dd>
+        </>
+      )}
       {formerNames.length > 0 && (
         <>
           <dt>Anciens noms</dt>
           <dd>
             <ul class="plain">
-              {formerNames.map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
+              {formerNames.slice(0, NAMES_SHOWN).map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
             </ul>
+            {formerNames.length > NAMES_SHOWN && (
+              <details class="more">
+                <summary>Voir les {formerNames.length - NAMES_SHOWN} autres</summary>
+                <ul class="plain">
+                  {formerNames.slice(NAMES_SHOWN).map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
+                </ul>
+              </details>
+            )}
           </dd>
         </>
       )}
@@ -117,7 +146,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
           <th>Objet</th>
           <th data-sort="amount" class="num">Montant final<Info tip="Montant du contrat signé, modifications comprises, sinon montant adjugé." /></th>
           <th data-sort="direct">Gré à gré<Info tip="Contrat accordé sans appel d'offres." /></th>
-          <th data-sort="lobby">Lobbying avant<Info tip="Mandats de lobbying de cette organisation visant cet organisme public, commencés dans les 2 ans précédant l'adjudication. Une coïncidence de dates ne prouve aucun lien de cause." /></th>
+          {hasLobbying && <th data-sort="lobby">Lobbying avant<Info tip="Mandats de lobbying de cette organisation visant cet organisme public, commencés dans les 2 ans précédant l'adjudication. Une coïncidence de dates ne prouve aucun lien de cause." /></th>}
         </tr>
       </thead>
       <tbody>
@@ -144,13 +173,20 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
               </td>
               <td class="num">
                 <span class="money">{formatMoney(c.amount)}</span>
-                {c.is_amount_outlier && <Info tip="Montant du contrat et montant adjugé très différents (facteur 100 ou plus) au SEAO : à vérifier à la source." />}
+                {c.is_amount_outlier && (
+                  <>
+                    <br /><span class="badge check">à vérifier</span><Info tip="Montant du contrat et montant adjugé très différents (facteur 100 ou plus) au SEAO, souvent une erreur de saisie. Exclu des totaux ; à vérifier à la source." />
+                  </>
+                )}
               </td>
               <td>{c.is_direct_award == null ? "—" : c.is_direct_award ? "Oui" : "Non"}</td>
-              <td class="lobby-cell">
-                {confirmed > 0 && <a href="#lobbying" class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</a>}
-                {probable > 0 && <a href="#lobbying" class="badge probable" data-probable>{probable} probable{probable > 1 ? "s" : ""}</a>}
-              </td>
+              {hasLobbying && (
+                <td class="lobby-cell">
+                  {confirmed > 0 && <a href="#lobbying" class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</a>}
+                  {probable > 0 && <a href="#lobbying" class="badge probable" data-probable>{probable} probable{probable > 1 ? "s" : ""}</a>}
+                  {before.length === 0 && <span class="muted">Aucun</span>}
+                </td>
+              )}
             </tr>
           );
         })}
@@ -181,7 +217,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
             </div>
             {m.link_method === "name" && (
               <details class="probable-box">
-                <summary><span class="badge probable">Lien probable : nom similaire, NEQ non confirmé</span></summary>
+                <summary><span class="badge probable">Lien probable : nom similaire, NEQ non confirmé</span><Info tip="Le mandat ne donne pas de NEQ : il est relié à cette organisation seulement parce que les noms se ressemblent. Ce n'est pas confirmé. Cliquez pour le détail." /></summary>
                 <p class="small">
                   Le mandat nomme le client « {m.client_name} », sans NEQ. Le nom ressemble à « {org.name} » (ressemblance
                   {" "}{Math.round(m.link_confidence * 100)} %). Ce lien n'est pas confirmé : à vérifier avant de le citer.
@@ -286,6 +322,8 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
   .toolbar p { margin: 0; }
   .nowrap { white-space: nowrap; }
   .lobby-cell { white-space: nowrap; }
+  .more { margin-top: 4px; font-size: 0.9rem; }
+  .more summary { font-weight: 500; color: var(--brand); }
   .lobby-cell .badge { text-decoration: none; margin-right: 4px; }
   .table-scroll { max-height: 70vh; }
   .toggle { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }

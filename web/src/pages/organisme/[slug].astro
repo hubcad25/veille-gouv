@@ -34,9 +34,12 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
       <span class="source">{formatDate(buyer.first_award_utc)} au {formatDate(buyer.last_award_utc)}</span>
     </div>
     <div class="figure">
-      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé." /></span>
+      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé. Montants à vérifier exclus : contrat et adjudication très différents au SEAO (facteur 100 ou plus)." /></span>
       <span class="fig-value money">{formatMoneyShort(buyer.total_amount)}</span>
       <span class="source">{formatMoney(buyer.total_amount)}</span>
+      {buyer.outlier_count > 0 && (
+        <span class="source"><span class="badge check">à vérifier</span> {formatInt(buyer.outlier_count)} montant{buyer.outlier_count > 1 ? "s" : ""} exclu{buyer.outlier_count > 1 ? "s" : ""} : {formatMoney(buyer.outlier_amount)}</span>
+      )}
     </div>
     <div class="figure">
       <span class="fig-label">De gré à gré<Info tip="Part des contrats accordés sans appel d'offres, parmi les contrats dont le mode d'adjudication est connu." /></span>
@@ -91,7 +94,7 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
                   <td class="nowrap">{formatDate(m.from_date)}</td>
                   <td>
                     {href ? <a href={`${href}#lobbying`}>{m.client_name}</a> : m.client_name}
-                    {m.link_method === "name" && <> <span class="badge probable">lien probable</span></>}
+                    {m.link_method === "name" && <> <span class="badge probable">lien probable</span><Info tip="Mandat relié à ce client par ressemblance de nom, sans NEQ commun : non confirmé." /></>}
                   </td>
                   <td>{m.lobbyist_name}{m.firm_name && <span class="small muted"> · {m.firm_name}</span>}</td>
                   <td>{m.subject}</td>
@@ -121,7 +124,7 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
               <td class="nowrap">{formatDate(c.award_date_utc)}</td>
               <td>{href ? <a href={href}>{c.supplier_name}</a> : c.supplier_name}</td>
               <td>{c.seao_url ? <a href={c.seao_url} rel="noopener">{c.tender_title ?? "Sans titre"}</a> : c.tender_title}</td>
-              <td class="num money">{formatMoney(c.amount)}</td>
+              <td class="num"><span class="money">{formatMoney(c.amount)}</span>{c.is_amount_outlier && <><br /><span class="badge check">à vérifier</span></>}</td>
               <td>{c.is_direct_award == null ? "—" : c.is_direct_award ? "Oui" : "Non"}</td>
             </tr>
           );

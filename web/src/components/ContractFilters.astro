@@ -52,6 +52,19 @@ const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
       <option value="0">Non</option>
     </select>
   </label>
+  <label>
+    <span>Lobbying avant<Info tip="Le fournisseur avait un mandat de lobbying visant cet organisme public, commencé dans les 2 ans avant le contrat. Une coïncidence de dates ne prouve aucun lien de cause." /></span>
+    <select name="lobby">
+      <option value="">Tous</option>
+      <option value="confirmed">Oui (NEQ confirmé)</option>
+      <option value="any">Oui, liens probables inclus</option>
+      <option value="none">Non</option>
+    </select>
+  </label>
+  <label class="check">
+    <input type="checkbox" name="outliers" value="1" />
+    <span>Inclure les montants à vérifier<Info tip="Contrats dont le montant et l'adjudication diffèrent d'un facteur 100 ou plus au SEAO (souvent une erreur de saisie, ex. 6 G$ pour du papier hygiénique). Exclus par défaut." /></span>
+  </label>
 </form>
 
 <script is:inline define:vars={{ organisationSlugs, buyerSlugs }}>
@@ -110,6 +123,7 @@ const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
   .suggest :global(li) { padding: 7px 12px; color: var(--text); font-size: 0.9rem; cursor: pointer; }
   .suggest :global(li.active), .suggest :global(li[data-i]:hover) { background: var(--bg-soft); }
   .amount input { width: 110px; }
+  .filters .check { flex-direction: row; align-items: center; gap: 6px; padding-bottom: 8px; }
   .filters input, .filters select {
     font: inherit;
     font-size: 0.95rem;

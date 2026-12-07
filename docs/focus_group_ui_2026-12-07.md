@@ -121,3 +121,31 @@ Unanime : **le site d'abord**, l'IA pour explorer.
 3. Chaque chiffre : source + date de mise à jour + infobulle de méthode.
 4. Liens probables : libellé en mots, explication, filtre d'exclusion.
 5. Thème : clair, bleu foncé / gris, un accent orange, Inter, ton factuel sans adjectifs.
+
+## Séance 4 : test du site (coquille, 2026-12-07)
+
+Chaque persona (sous-agent Sonnet) a navigué seul dans Chrome sur `localhost:4321` (~20 à 40 actions), avec des tâches propres à son usage. Lobbying fictif : seul l'affichage était commenté.
+
+### Ce qui marche
+- Société à numéro démasquée en 10 secondes : 9508-9033 Québec inc. = ancienne LALEMA INC., radiée (Geneviève).
+- Paire concurrent × organisme en 2 à 3 clics : classements → « contrats » → liste préfiltrée (Patrick).
+- Filtres multiples combinés : « gré à gré > 1 M$ du MTMD depuis 2022 » isolé (13 contrats, 80 M$) (Amira).
+- Accueil clair en 5 secondes ; infobulle « gré à gré » comprise ; page Méthode utile et jugée honnête (Marc, Geneviève).
+- Source et date sous chaque bloc : citable (Geneviève, Amira).
+
+### Problèmes, par nombre de personas
+
+| Problème | Qui | Type |
+|---|---|---|
+| Doublons d'entités : « Pomerleau inc. » / « POMERLEAU INC. », 2 WSP, MTMD en 6 fiches (casse, directions) ; faussent les classements et les totaux | 4/4 | données (étape 3) |
+| Colonne « Lobbying avant » : vide et ambiguë quand l'organisation n'a aucun mandat ; pas de filtre « lobbying avant » | 3/4 | UI |
+| Montant aberrant non signalé : contrat STM de papier hygiénique à 6 000 036 046 $ → LALEMA 1re aux classements (6 G$) | Geneviève | UI (`is_amount_outlier` existe) |
+| Liste « Autres noms / Anciens noms » de dizaines ou centaines de lignes (Hydro-Québec, WSP) avant les contrats | Marc | UI |
+| Résultats de recherche quasi identiques (organisme vs fournisseur, avec ou sans NEQ) : lequel choisir ? | Marc, Amira | UI + données |
+| « Lien probable » compris seulement après la page Méthode | Marc | UI |
+| Filtres montant / années / gré à gré non repris de l'URL : lien partagé incomplet | Amira | UI |
+| Date des données seulement en petit sous les tableaux | Amira | UI |
+
+### Demandes
+- Filtre « Lobbying avant : oui / non » sur `/contrats` et `/classements`, et indicateur visible sans ouvrir chaque fiche (Geneviève, Patrick).
+- Total « officiel » par organisme public, toutes variantes de nom réunies (Amira).

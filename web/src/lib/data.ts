@@ -46,6 +46,8 @@ export interface Organisation {
   direct_award_amount: number | null;
   direct_award_count: number;
   known_method_count: number;
+  outlier_count: number;
+  outlier_amount: number | null;
   first_award_utc: string | null;
   last_award_utc: string | null;
   seao_last_seen_week_start: string | null;
@@ -119,6 +121,8 @@ export interface PublicBuyer {
   known_method_count: number;
   direct_award_amount: number | null;
   supplier_count: number;
+  outlier_count: number;
+  outlier_amount: number | null;
   first_award_utc: string | null;
   last_award_utc: string | null;
   years: BuyerYear[];

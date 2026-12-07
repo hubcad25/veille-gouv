@@ -1,6 +1,7 @@
 // Client side: compact contract rows (contracts-index.json) and the shared filter bar (ContractFilters.astro).
-// [date, buyer, supplier, organisation_key, title, amount, direct (1/0/null), SEAO URL]
-export type Row = [string, string, string, string, string, number | null, 0 | 1 | null, string];
+// [date, buyer, supplier, organisation_key, title, amount, direct (1/0/null), SEAO URL, amount to check (1/0),
+//  lobbying mandates before (confirmed), lobbying mandates before (probable)]
+export type Row = [string, string, string, string, string, number | null, 0 | 1 | null, string, 0 | 1, number, number];
 
 export interface Filters {
   terms: string[];
@@ -9,6 +10,8 @@ export interface Filters {
   min: number | null;
   max: number | null;
   direct: string;
+  lobby: string;
+  outliers: boolean;
   buyers: Set<string>;
   suppliers: Set<string>;
 }
@@ -47,6 +50,8 @@ export function readFilters(form: HTMLFormElement): Filters {
     min: parseAmount(String(f.get("min") ?? "")),
     max: parseAmount(String(f.get("max") ?? "")),
     direct: String(f.get("direct") ?? ""),
+    lobby: String(f.get("lobby") ?? ""),
+    outliers: f.get("outliers") === "1",
     buyers: new Set(chips.buyer.keys()),
     suppliers: new Set(chips.supplier.keys()),
   };
@@ -58,6 +63,10 @@ export function matches(r: Row, f: Filters): boolean {
   if (f.min != null && (r[5] ?? 0) < f.min) return false;
   if (f.max != null && (r[5] ?? 0) > f.max) return false;
   if (f.direct !== "" && String(r[6]) !== f.direct) return false;
+  if (r[8] && !f.outliers) return false;
+  if (f.lobby === "confirmed" && !r[9]) return false;
+  if (f.lobby === "any" && !r[9] && !r[10]) return false;
+  if (f.lobby === "none" && (r[9] || r[10])) return false;
   if (f.buyers.size && !f.buyers.has(r[1])) return false;
   if (f.suppliers.size && !f.suppliers.has(r[3])) return false;
   if (f.terms.length) {
@@ -121,8 +130,13 @@ export function initChips(form: HTMLFormElement, rows: Row[], onChange: () => vo
   }
 
   const params = new URLSearchParams(location.search);
-  const q = params.get("q");
-  if (q) (form.elements.namedItem("q") as HTMLInputElement).value = q;
+  for (const [field, param] of Object.entries(FIELD_PARAMS)) {
+    const v = params.get(param);
+    const el = form.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null;
+    if (v == null || !el) continue;
+    if (el instanceof HTMLInputElement && el.type === "checkbox") el.checked = v === "1";
+    else el.value = v;
+  }
 
   form.querySelectorAll<HTMLElement>("[data-chips]").forEach((box) => {
     const kind = box.dataset.chips as ChipKind;
@@ -220,9 +234,30 @@ export function initChips(form: HTMLFormElement, rows: Row[], onChange: () => vo
   });
 }
 
+// Form field -> URL parameter, so a shared link reopens the same filters (chips have their own, see PARAM).
+const FIELD_PARAMS: Record<string, string> = {
+  q: "q", from: "de", to: "a", min: "min", max: "max", direct: "gre_a_gre", lobby: "lobbying", outliers: "a_verifier",
+};
+
+function syncUrl(form: HTMLFormElement) {
+  const url = new URL(location.href);
+  for (const [field, param] of Object.entries(FIELD_PARAMS)) {
+    const el = form.elements.namedItem(field) as HTMLInputElement | HTMLSelectElement | null;
+    if (!el) continue;
+    const v = el instanceof HTMLInputElement && el.type === "checkbox" ? (el.checked ? "1" : "") : el.value;
+    const isDefault = !v || (field === "from" && v === (el as HTMLSelectElement).options[0]?.value) ||
+      (field === "to" && v === (el as HTMLSelectElement).options[(el as HTMLSelectElement).options.length - 1]?.value);
+    if (isDefault) url.searchParams.delete(param);
+    else url.searchParams.set(param, v);
+  }
+  history.replaceState(null, "", url);
+}
+
 // Filter-bar events, except typing inside a chip box (handled by initChips).
 export function onFilterInput(form: HTMLFormElement, apply: () => void) {
   form.addEventListener("input", (e) => {
-    if (!(e.target as HTMLElement).closest("[data-chips]")) apply();
+    if ((e.target as HTMLElement).closest("[data-chips]")) return;
+    syncUrl(form);
+    apply();
   });
 }

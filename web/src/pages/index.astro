@@ -47,6 +47,22 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
     return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
   }
 
+  function item(e: Entry, terms: string[]) {
+    const otherMatch = e.other.find((o) => terms.every((t) => norm(o).includes(t)));
+    return `<li><a href="${e.href}">
+      <span class="r-name">${escape(e.name)}</span>
+      ${otherMatch && !terms.every((t) => norm(e.name).includes(t)) ? `<span class="small muted">aussi connu comme ${escape(otherMatch)}</span>` : ""}
+      <span class="r-meta small muted">${escape(e.meta)}</span>
+      <span class="r-figs"><span class="money">${formatMoneyShort(e.total)}</span><span class="small muted">${formatInt(e.n)} contrats${e.kind === "buyer" ? " accordés" : " obtenus"}</span></span>
+    </a></li>`;
+  }
+
+  // Results in two groups, so "Hydro-Québec" the buyer is not mistaken for "Hydro-Québec" the supplier.
+  const GROUPS: { kind: Entry["kind"]; title: string; hint: string }[] = [
+    { kind: "buyer", title: "Organismes publics", hint: "ceux qui accordent les contrats" },
+    { kind: "org", title: "Entreprises et fournisseurs", hint: "ceux qui obtiennent les contrats" },
+  ];
+
   function run() {
     const q = norm(input.value);
     if (!q) {
@@ -57,23 +73,17 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
     const terms = q.split(" ");
     const hits = index
       .filter((e) => terms.every((t) => e.keys.includes(t)))
-      .sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
-      .slice(0, 20);
+      .sort((a, b) => (b.total ?? 0) - (a.total ?? 0));
     count.hidden = true;
-    list.innerHTML = hits.length
-      ? hits
-          .map((e) => {
-            const otherMatch = e.other.find((o) => terms.every((t) => norm(o).includes(t)));
-            return `<li><a href="${e.href}">
-              <span class="r-name">${escape(e.name)}</span>
-              ${otherMatch && !terms.every((t) => norm(e.name).includes(t)) ? `<span class="small muted">aussi connu comme ${escape(otherMatch)}</span>` : ""}
-              <span class="r-meta small muted">${e.kind === "buyer" ? '<span class="badge">Organisme public</span> ' : ""}${escape(e.meta)}</span>
-              <span class="r-figs"><span class="money">${formatMoneyShort(e.total)}</span><span class="small muted">${formatInt(e.n)} contrats${e.kind === "buyer" ? " accordés" : ""}</span></span>
-            </a></li>`;
-          })
-          .join("")
-      : `<li class="empty muted">Aucun résultat dans cet échantillon.</li>`;
+    const html = GROUPS.map((g) => {
+      const items = hits.filter((e) => e.kind === g.kind).slice(0, 10);
+      return items.length
+        ? `<li class="group"><h2>${g.title} <span class="small muted">· ${g.hint}</span></h2><ol>${items.map((e) => item(e, terms)).join("")}</ol></li>`
+        : "";
+    }).join("");
+    list.innerHTML = html || `<li class="empty muted">Aucun résultat dans cet échantillon.</li>`;
   }
+
 
   input.addEventListener("input", run);
   document.querySelectorAll<HTMLButtonElement>(".example").forEach((b) =>
@@ -102,7 +112,10 @@ const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
   .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
   .example { padding: 2px 10px; font-size: 0.85rem; border-radius: 999px; }
   .results { list-style: none; padding: 0; margin: 16px 0 0; }
-  .results :global(li) { border-bottom: 1px solid var(--border); }
+  .results :global(ol) { list-style: none; padding: 0; margin: 0; }
+  .results :global(.group) { border: 0; margin-bottom: 16px; }
+  .results :global(.group h2) { font-size: 1rem; margin: 16px 0 4px; padding-bottom: 4px; }
+  .results :global(ol li) { border-bottom: 1px solid var(--border); }
   .results :global(a) {
     display: grid;
     grid-template-columns: 1fr auto;
