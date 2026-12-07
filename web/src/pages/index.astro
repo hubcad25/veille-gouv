@@ -1,0 +1,119 @@
+---
+import Base from "../layouts/Base.astro";
+import { organisations, buyers } from "../lib/data";
+import { formatInt } from "../lib/format";
+
+const examples = ["Deloitte", "Québec inc.", "Hydro-Québec", "Transports"];
+---
+
+<Base title="veille-gouv : qui fait affaire avec l'État québécois">
+  <section class="hero">
+    <h1>Qui fait affaire avec l'État québécois ?</h1>
+    <p class="lead muted">Contrats publics, registre des entreprises et lobbying, reliés par organisation.</p>
+    <form class="search" role="search" onsubmit="return false">
+      <label for="q" class="sr-only">Entreprise, numéro d'entreprise (NEQ) ou organisme public</label>
+      <input id="q" type="search" autocomplete="off" placeholder="Entreprise, NEQ ou organisme public" autofocus />
+    </form>
+    <p class="examples small muted">
+      Exemples :
+      {examples.map((e) => <button type="button" class="example" data-q={e}>{e}</button>)}
+    </p>
+    <ol id="results" class="results" aria-live="polite"></ol>
+    <p id="count" class="small muted">{formatInt(organisations.length)} entreprises et {formatInt(buyers.length)} organismes publics dans cet échantillon.</p>
+  </section>
+</Base>
+
+<script>
+  import { formatMoneyShort, formatInt } from "../lib/format";
+
+  type Entry = { kind: "org" | "buyer"; href: string; name: string; other: string[]; meta: string; keys: string; n: number; total: number | null };
+
+  const norm = (s: string) =>
+    s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase().replace(/[^a-z0-9]+/g, " ").trim();
+
+  const input = document.getElementById("q") as HTMLInputElement;
+  const list = document.getElementById("results") as HTMLOListElement;
+  const count = document.getElementById("count") as HTMLParagraphElement;
+  let index: Entry[] = [];
+
+  fetch("/search-index.json")
+    .then((r) => r.json())
+    .then((data: Entry[]) => {
+      index = data.map((e) => ({ ...e, keys: norm([e.name, ...e.other, e.keys].join(" | ")) }));
+      run();
+    });
+
+  function escape(s: string) {
+    return s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  }
+
+  function run() {
+    const q = norm(input.value);
+    if (!q) {
+      list.innerHTML = "";
+      count.hidden = false;
+      return;
+    }
+    const terms = q.split(" ");
+    const hits = index
+      .filter((e) => terms.every((t) => e.keys.includes(t)))
+      .sort((a, b) => (b.total ?? 0) - (a.total ?? 0))
+      .slice(0, 20);
+    count.hidden = true;
+    list.innerHTML = hits.length
+      ? hits
+          .map((e) => {
+            const otherMatch = e.other.find((o) => terms.every((t) => norm(o).includes(t)));
+            return `<li><a href="${e.href}">
+              <span class="r-name">${escape(e.name)}</span>
+              ${otherMatch && !terms.every((t) => norm(e.name).includes(t)) ? `<span class="small muted">aussi connu comme ${escape(otherMatch)}</span>` : ""}
+              <span class="r-meta small muted">${e.kind === "buyer" ? '<span class="badge">Organisme public</span> ' : ""}${escape(e.meta)}</span>
+              <span class="r-figs"><span class="money">${formatMoneyShort(e.total)}</span><span class="small muted">${formatInt(e.n)} contrats${e.kind === "buyer" ? " accordés" : ""}</span></span>
+            </a></li>`;
+          })
+          .join("")
+      : `<li class="empty muted">Aucun résultat dans cet échantillon.</li>`;
+  }
+
+  input.addEventListener("input", run);
+  document.querySelectorAll<HTMLButtonElement>(".example").forEach((b) =>
+    b.addEventListener("click", () => {
+      input.value = b.dataset.q!;
+      input.focus();
+      run();
+    }),
+  );
+</script>
+
+<style>
+  .hero { max-width: 760px; margin: 56px auto 0; }
+  .lead { font-size: 1.1rem; margin: 8px 0 24px; }
+  .search input {
+    width: 100%;
+    font: inherit;
+    font-size: 1.15rem;
+    padding: 14px 16px;
+    border: 2px solid var(--brand);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .search input:focus { outline: 3px solid var(--brand-soft); }
+  .examples { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .example { padding: 2px 10px; font-size: 0.85rem; border-radius: 999px; }
+  .results { list-style: none; padding: 0; margin: 16px 0 0; }
+  .results :global(li) { border-bottom: 1px solid var(--border); }
+  .results :global(a) {
+    display: grid;
+    grid-template-columns: 1fr auto;
+    gap: 2px 16px;
+    padding: 12px 4px;
+    text-decoration: none;
+    color: var(--text);
+  }
+  .results :global(a:hover) { background: var(--bg-soft); }
+  .results :global(.r-name) { font-weight: 600; grid-column: 1; }
+  .results :global(.r-figs) { grid-column: 2; grid-row: 1 / span 3; display: flex; flex-direction: column; align-items: flex-end; justify-content: center; }
+  .results :global(.empty) { padding: 12px 4px; }
+  .sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); }
+</style>

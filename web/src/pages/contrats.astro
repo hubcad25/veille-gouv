@@ -1,0 +1,194 @@
+---
+// Filterable contract list with CSV export (focus group: 3 of 4 personas). Filters in one row above the table.
+import Base from "../layouts/Base.astro";
+import Info from "../components/Info.astro";
+import { organisationKeys, buyerSlugs, freshness } from "../lib/data";
+import { formatDateLong } from "../lib/format";
+
+const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2026 - i);
+---
+
+<Base title="Contrats publics : veille-gouv">
+  <header class="head">
+    <h1>Contrats publics</h1>
+    <p class="muted">Filtrez, triez, exportez. Chaque objet mène à l'avis original au SEAO.</p>
+  </header>
+
+  <form id="filters" class="filters" onsubmit="return false">
+    <label class="grow">
+      <span>Recherche</span>
+      <input type="search" name="q" placeholder="Objet, fournisseur ou organisme public" />
+    </label>
+    <label>
+      <span>De</span>
+      <select name="from">{years.slice().reverse().map((y) => <option value={y} selected={y === 2017}>{y}</option>)}</select>
+    </label>
+    <label>
+      <span>À</span>
+      <select name="to">{years.map((y) => <option value={y}>{y}</option>)}</select>
+    </label>
+    <label>
+      <span>Montant minimum</span>
+      <select name="min">
+        <option value="0">Tous</option>
+        <option value="25000">25 000 $</option>
+        <option value="100000">100 000 $</option>
+        <option value="1000000">1 M$</option>
+        <option value="10000000">10 M$</option>
+      </select>
+    </label>
+    <label>
+      <span>Gré à gré<Info tip="Contrat accordé sans appel d'offres." /></span>
+      <select name="direct">
+        <option value="">Tous</option>
+        <option value="1">Oui</option>
+        <option value="0">Non</option>
+      </select>
+    </label>
+  </form>
+
+  <div class="toolbar">
+    <p id="summary" class="small muted" aria-live="polite">Chargement…</p>
+    <button type="button" id="export">Exporter (CSV)</button>
+  </div>
+  <div class="table-scroll">
+    <table>
+      <thead>
+        <tr>
+          <th data-col="0" aria-sort="descending">Date</th>
+          <th data-col="1">Organisme public</th>
+          <th data-col="2">Fournisseur retenu</th>
+          <th>Objet</th>
+          <th data-col="5" class="num">Montant final<Info tip="Montant du contrat signé, modifications comprises, sinon montant adjugé." /></th>
+          <th data-col="6">Gré à gré</th>
+        </tr>
+      </thead>
+      <tbody id="rows"></tbody>
+    </table>
+  </div>
+  <p class="source">Source : SEAO, données au {formatDateLong(freshness.seao)}. Échantillon : contrats des entreprises et organismes publics présents sur le site.</p>
+</Base>
+
+<script is:inline define:vars={{ organisationKeys, buyerSlugs }}>
+  window.__links = { orgs: new Set(organisationKeys), buyers: buyerSlugs };
+</script>
+
+<script>
+  import { formatMoney, formatInt, formatMoneyShort } from "../lib/format";
+
+  // [date, buyer, supplier, organisation_key, title, amount, direct, url]
+  type Row = [string, string, string, string, string, number | null, 0 | 1 | null, string];
+  const links = (window as any).__links as { orgs: Set<string>; buyers: Record<string, string> };
+  const PAGE = 200;
+
+  const form = document.getElementById("filters") as HTMLFormElement;
+  const tbody = document.getElementById("rows") as HTMLTableSectionElement;
+  const summary = document.getElementById("summary") as HTMLParagraphElement;
+  let all: Row[] = [];
+  let current: Row[] = [];
+  let sortCol = 0, sortAsc = false;
+
+  const norm = (s: string) => s.normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase();
+  const esc = (s: string) => s.replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" })[c]!);
+  const shortDate = new Intl.DateTimeFormat("fr-CA", { year: "numeric", month: "short", day: "numeric", timeZone: "UTC" });
+
+  fetch("/contracts-index.json")
+    .then((r) => r.json())
+    .then((rows: Row[]) => {
+      all = rows;
+      apply();
+    });
+
+  function apply() {
+    const f = new FormData(form);
+    const terms = norm(String(f.get("q") ?? "")).split(/\s+/).filter(Boolean);
+    const from = String(f.get("from")), to = String(f.get("to"));
+    const min = Number(f.get("min")), direct = String(f.get("direct"));
+    current = all.filter((r) => {
+      const y = r[0].slice(0, 4);
+      if (!r[0] || y < from || y > to) return false;
+      if (min && (r[5] ?? 0) < min) return false;
+      if (direct !== "" && String(r[6]) !== direct) return false;
+      if (terms.length) {
+        const hay = norm(`${r[1]} ${r[2]} ${r[4]}`);
+        if (!terms.every((t) => hay.includes(t))) return false;
+      }
+      return true;
+    });
+    current.sort((a, b) => {
+      const x = a[sortCol], y = b[sortCol];
+      const cmp = typeof x === "number" || typeof y === "number" ? ((x as number) ?? -1) - ((y as number) ?? -1) : String(x).localeCompare(String(y), "fr");
+      return sortAsc ? cmp : -cmp;
+    });
+    render();
+  }
+
+  function render() {
+    const total = current.reduce((s, r) => s + (r[5] ?? 0), 0);
+    summary.textContent = `${formatInt(current.length)} contrats, ${formatMoneyShort(total)}` +
+      (current.length > PAGE ? `. ${PAGE} premiers affichés ; l'export contient tout.` : ".");
+    tbody.innerHTML = current
+      .slice(0, PAGE)
+      .map((r) => {
+        const buyer = links.buyers[r[1]] ? `<a href="/organisme/${links.buyers[r[1]]}">${esc(r[1])}</a>` : esc(r[1]);
+        const supplier = links.orgs.has(r[3]) ? `<a href="/organisation/${r[3]}">${esc(r[2])}</a>` : esc(r[2]);
+        const title = r[7] ? `<a href="${esc(r[7])}" rel="noopener">${esc(r[4] || "Sans titre")}</a>` : esc(r[4]);
+        const date = r[0] ? shortDate.format(new Date(`${r[0]}T12:00:00Z`)) : "—";
+        return `<tr><td class="nowrap">${date}</td><td>${buyer}</td><td>${supplier}</td><td>${title}</td>
+          <td class="num money">${formatMoney(r[5])}</td><td>${r[6] == null ? "—" : r[6] ? "Oui" : "Non"}</td></tr>`;
+      })
+      .join("");
+  }
+
+  form.addEventListener("input", apply);
+  document.querySelectorAll<HTMLTableCellElement>("th[data-col]").forEach((th) =>
+    th.addEventListener("click", () => {
+      const col = Number(th.dataset.col);
+      sortAsc = col === sortCol ? !sortAsc : col === 1 || col === 2;
+      sortCol = col;
+      document.querySelectorAll("th").forEach((h) => h.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort", sortAsc ? "ascending" : "descending");
+      apply();
+    }),
+  );
+
+  // CSV export of every filtered row (dates ISO, amounts as numbers)
+  document.getElementById("export")!.addEventListener("click", () => {
+    const head = ["date", "organisme_public", "fournisseur_retenu", "neq_fournisseur", "objet", "montant_final", "gre_a_gre", "url_seao"];
+    const quote = (v: unknown) => {
+      const s = v == null ? "" : String(v);
+      return /[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s;
+    };
+    const lines = current.map((r) => [r[0], r[1], r[2], /^\d{10}$/.test(r[3]) ? r[3] : "", r[4], r[5], r[6] == null ? "" : r[6] ? "oui" : "non", r[7]].map(quote).join(","));
+    const blob = new Blob(["﻿" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = "contrats_veille-gouv.csv";
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+</script>
+
+<style>
+  .head { margin-top: 32px; }
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 20px 0 12px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
+  .filters .grow { flex: 1 1 260px; }
+  .filters input, .filters select {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+  }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .toolbar p { margin: 0; }
+  .table-scroll { max-height: 75vh; }
+  th[data-col] { cursor: pointer; user-select: none; }
+  th[data-col]::after { content: " ↕"; color: var(--text-muted); font-weight: 400; }
+  th[aria-sort="ascending"]::after { content: " ↑"; color: var(--text); }
+  th[aria-sort="descending"]::after { content: " ↓"; color: var(--text); }
+  :global(.nowrap) { white-space: nowrap; }
+</style>

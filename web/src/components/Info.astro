@@ -1,0 +1,9 @@
+---
+// Method tooltip ("how is this computed"), on hover or tap.
+interface Props {
+  tip: string;
+}
+const { tip } = Astro.props;
+---
+
+<span class="info" tabindex="0" role="note" aria-label={tip} data-tip={tip}>i</span>

@@ -1,0 +1,44 @@
+---
+import Base from "../layouts/Base.astro";
+---
+
+<Base title="Méthode et vocabulaire : veille-gouv">
+  <article class="prose">
+    <h1>Méthode et vocabulaire</h1>
+    <p class="muted">Comment les chiffres sont calculés et ce que veulent dire les mots du site.</p>
+
+    <h2>Sources</h2>
+    <ul>
+      <li><strong>SEAO</strong> : système électronique d'appel d'offres du gouvernement du Québec. Contrats publics, fichier hebdomadaire en données ouvertes.</li>
+      <li><strong>Registre des entreprises du Québec</strong> : nom, anciens noms, adresse et forme juridique des entreprises. Fichier complet publié aux deux mois.</li>
+      <li><strong>Carrefour Lobby Québec</strong> : mandats déclarés par les lobbyistes.</li>
+    </ul>
+
+    <h2>Vocabulaire</h2>
+    <dl>
+      <dt>NEQ</dt>
+      <dd>Numéro d'entreprise du Québec, attribué par le Registre des entreprises. Une organisation = un NEQ : c'est ce qui relie les sources.</dd>
+      <dt>Fournisseur retenu</dt>
+      <dd>L'entreprise qui a obtenu le contrat (l'« adjudicataire » au SEAO).</dd>
+      <dt>Gré à gré</dt>
+      <dd>Contrat accordé sans appel d'offres. Permis par la loi dans certains cas (urgence, fournisseur unique, petit montant).</dd>
+      <dt>Avis d'intention</dt>
+      <dd>Annonce publique qu'un organisme compte accorder un contrat de gré à gré, pour que d'autres fournisseurs puissent se manifester.</dd>
+      <dt>Montant final</dt>
+      <dd>Montant du contrat signé, modifications comprises, s'il est connu ; sinon montant adjugé.</dd>
+      <dt>Mandat de lobbying</dt>
+      <dd>Déclaration d'un lobbyiste qui représente un client auprès d'institutions publiques, avec l'objet et les dates.</dd>
+      <dt>Lien probable</dt>
+      <dd>Mandat relié à une organisation par ressemblance de nom, sans NEQ commun. Toujours signalé, jamais fusionné avec les liens confirmés, et exclu de l'export sur demande.</dd>
+    </dl>
+
+    <h2>Ce que le site ne dit pas</h2>
+    <p>Un mandat de lobbying suivi d'un contrat est une coïncidence de dates, pas une preuve de cause. Le site présente les faits et leurs sources ; il ne qualifie pas.</p>
+  </article>
+</Base>
+
+<style>
+  .prose { max-width: 720px; margin-top: 32px; }
+  dt { font-weight: 600; margin-top: 14px; }
+  dd { margin: 2px 0 0; }
+</style>

@@ -1,0 +1,5 @@
+node_modules/
+dist/
+.astro/
+# Sample from the marts (scripts/web_sample.py), regenerated locally
+src/data/

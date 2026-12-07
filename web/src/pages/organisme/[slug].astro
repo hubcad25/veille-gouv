@@ -1,0 +1,134 @@
+---
+// Public buyer page (ministry, agency, city), keyed by name until SEAO buyers get a stable id.
+// Same order as the organisation page: 3 big figures, then detail.
+import Base from "../../layouts/Base.astro";
+import Info from "../../components/Info.astro";
+import YearBars from "../../components/YearBars.astro";
+import { buyers, buyerSlug, contractsOfBuyer, mandatesTargeting, organisationHref, freshness, type PublicBuyer } from "../../lib/data";
+import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong } from "../../lib/format";
+
+export function getStaticPaths() {
+  return buyers.map((buyer) => ({ params: { slug: buyerSlug(buyer.buyer_name) }, props: { buyer } }));
+}
+
+const { buyer } = Astro.props as { buyer: PublicBuyer };
+const contracts = contractsOfBuyer(buyer.buyer_name);
+const mandates = mandatesTargeting(buyer.buyer_name);
+const directShare = buyer.known_method_count ? buyer.direct_award_count / buyer.known_method_count : null;
+const probableCount = mandates.filter((m) => m.link_method === "name").length;
+const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
+---
+
+<Base title={`${buyer.buyer_name} : contrats et lobbying`} description={`Contrats accordés et lobbying reçu par ${buyer.buyer_name}.`}>
+  <header class="head">
+    <p class="small muted"><a href="/">Recherche</a> / Organisme public</p>
+    <h1>{buyer.buyer_name}</h1>
+    <p class="muted">{buyer.is_municipal ? "Organisme municipal" : "Organisme public"} · {formatInt(buyer.supplier_count)} fournisseurs différents</p>
+  </header>
+
+  <section class="figures" aria-label="En bref">
+    <div class="figure">
+      <span class="fig-label">Contrats accordés<Info tip="Nombre d'adjudications publiées au SEAO par cet organisme (toutes ses unités d'achat portant ce nom)." /></span>
+      <span class="fig-value">{formatInt(buyer.contract_count)}</span>
+      <span class="source">{formatDate(buyer.first_award_utc)} au {formatDate(buyer.last_award_utc)}</span>
+    </div>
+    <div class="figure">
+      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé." /></span>
+      <span class="fig-value money">{formatMoneyShort(buyer.total_amount)}</span>
+      <span class="source">{formatMoney(buyer.total_amount)}</span>
+    </div>
+    <div class="figure">
+      <span class="fig-label">De gré à gré<Info tip="Part des contrats accordés sans appel d'offres, parmi les contrats dont le mode d'adjudication est connu." /></span>
+      <span class="fig-value">{formatPct(directShare)}</span>
+      <span class="source">{formatInt(buyer.direct_award_count)} sur {formatInt(buyer.known_method_count)} · {formatMoneyShort(buyer.direct_award_amount)}</span>
+    </div>
+  </section>
+  <p class="source">Source : {seaoSource}.</p>
+
+  <h2>Montant des contrats par année</h2>
+  <YearBars years={buyer.years} source={seaoSource} />
+
+  <h2>Principaux fournisseurs</h2>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Fournisseur</th><th class="num">Contrats</th><th class="num">Gré à gré</th><th class="num">Montant</th></tr></thead>
+      <tbody>
+        {buyer.top_suppliers.map((s) => {
+          const href = organisationHref(s.organisation_key);
+          return (
+            <tr>
+              <td>{href ? <a href={href}>{s.name}</a> : s.name}{s.neq && <span class="small muted"> · NEQ {s.neq}</span>}</td>
+              <td class="num">{formatInt(s.contract_count)}</td>
+              <td class="num">{formatInt(s.direct_award_count)}</td>
+              <td class="num money">{formatMoney(s.total_amount)}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <p class="source">Source : {seaoSource}, tous les contrats de l'organisme.</p>
+
+  <h2 id="lobbying">Lobbying reçu</h2>
+  {mandates.length === 0 ? (
+    <p class="muted">Aucun mandat de lobbying ne vise cet organisme.</p>
+  ) : (
+    <>
+      <p class="small muted">
+        {formatInt(mandates.length)} mandats de lobbying nomment cet organisme parmi les institutions visées
+        {probableCount > 0 && <>, dont {probableCount} relié{probableCount > 1 ? "s" : ""} à son client par un lien probable</>}.
+      </p>
+      <div class="table-scroll">
+        <table>
+          <thead><tr><th>Début</th><th>Client</th><th>Lobbyiste</th><th>Objet</th></tr></thead>
+          <tbody>
+            {mandates.map((m) => {
+              const href = organisationHref(m.organisation_key);
+              return (
+                <tr>
+                  <td class="nowrap">{formatDate(m.from_date)}</td>
+                  <td>
+                    {href ? <a href={`${href}#lobbying`}>{m.client_name}</a> : m.client_name}
+                    {m.link_method === "name" && <> <span class="badge probable">lien probable</span></>}
+                  </td>
+                  <td>{m.lobbyist_name}{m.firm_name && <span class="small muted"> · {m.firm_name}</span>}</td>
+                  <td>{m.subject}</td>
+                </tr>
+              );
+            })}
+          </tbody>
+        </table>
+      </div>
+      <p class="source">Source : <a href="https://www.carrefourlobby.quebec/">Carrefour Lobby Québec</a>.</p>
+    </>
+  )}
+
+  <h2>Contrats récents</h2>
+  <p class="small muted">{formatInt(contracts.length)} contrats les plus récents sur {formatInt(buyer.contract_count)}.</p>
+  <div class="table-scroll">
+    <table>
+      <thead><tr><th>Date</th><th>Fournisseur retenu</th><th>Objet</th><th class="num">Montant final</th><th>Gré à gré</th></tr></thead>
+      <tbody>
+        {contracts.map((c) => {
+          const href = organisationHref(c.organisation_key);
+          return (
+            <tr>
+              <td class="nowrap">{formatDate(c.award_date_utc)}</td>
+              <td>{href ? <a href={href}>{c.supplier_name}</a> : c.supplier_name}</td>
+              <td>{c.seao_url ? <a href={c.seao_url} rel="noopener">{c.tender_title ?? "Sans titre"}</a> : c.tender_title}</td>
+              <td class="num money">{formatMoney(c.amount)}</td>
+              <td>{c.is_direct_award == null ? "—" : c.is_direct_award ? "Oui" : "Non"}</td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <p class="source">Source : {seaoSource}.</p>
+</Base>
+
+<style>
+  .head { margin-top: 32px; }
+  .nowrap { white-space: nowrap; }
+  .table-scroll { max-height: 70vh; }
+</style>

@@ -1,0 +1,55 @@
+---
+import "@fontsource-variable/inter";
+import "../styles/global.css";
+import { freshness } from "../lib/data";
+import { formatDateLong } from "../lib/format";
+
+interface Props {
+  title: string;
+  description?: string;
+}
+const { title, description = "Qui fait affaire avec l'État québécois, et qui tente d'influencer ses décisions." } = Astro.props;
+---
+
+<!doctype html>
+<html lang="fr-CA">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="wrap bar">
+        <a href="/" class="logo">veille-gouv</a>
+        <nav><a href="/">Recherche</a><a href="/contrats">Contrats</a><a href="/methode">Méthode</a></nav>
+      </div>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site-footer">
+      <div class="wrap">
+        <p>
+          Sources officielles seulement :{" "}
+          <a href="https://www.seao.gouv.qc.ca/">SEAO</a> (contrats publics, données au {formatDateLong(freshness.seao)}),{" "}
+          <a href="https://www.registreentreprises.gouv.qc.ca/">Registre des entreprises du Québec</a> (instantané du {formatDateLong(freshness.req)}),{" "}
+          <a href="https://www.carrefourlobby.quebec/">Carrefour Lobby Québec</a> (mandats de lobbying).
+        </p>
+        <p class="muted">Outil citoyen gratuit et indépendant. Aucune affiliation politique.</p>
+      </div>
+    </footer>
+  </body>
+</html>
+
+<style>
+  .site-header { border-bottom: 1px solid var(--border); background: var(--bg); }
+  .bar { display: flex; align-items: center; justify-content: space-between; height: 56px; }
+  .logo { font-weight: 700; font-size: 1.1rem; color: var(--brand); text-decoration: none; letter-spacing: -0.01em; }
+  nav { display: flex; gap: 20px; font-size: 0.95rem; }
+  nav a { color: var(--text); text-decoration: none; }
+  nav a:hover { color: var(--brand); text-decoration: underline; }
+  main { min-height: 70vh; padding-bottom: 48px; }
+  .site-footer { border-top: 1px solid var(--border); background: var(--bg-soft); padding: 16px 0; font-size: 0.85rem; }
+</style>

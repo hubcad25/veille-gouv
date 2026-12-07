@@ -1,0 +1,281 @@
+---
+// Organisation page, one stable URL per NEQ. Block order from the focus group (docs/focus_group_ui_2026-12-07.md):
+// 3 big figures, identity, contracts, lobbying; top buyers folded.
+import Base from "../../layouts/Base.astro";
+import Info from "../../components/Info.astro";
+import { organisations, contractsOf, mandatesOf, lobbyingBefore, buyerHref, freshness, type Organisation } from "../../lib/data";
+import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong, isoDate } from "../../lib/format";
+
+export function getStaticPaths() {
+  return organisations.map((org) => ({ params: { neq: org.neq }, props: { org } }));
+}
+
+const { org } = Astro.props as { org: Organisation };
+const contracts = contractsOf(org.organisation_key);
+const mandates = mandatesOf(org.organisation_key);
+const directShare = org.known_method_count ? org.direct_award_count / org.known_method_count : null;
+const isTruncated = contracts.length < org.contract_count;
+const address = [org.req_address_line1, org.req_address_line2, org.req_address_line3].filter(Boolean).join(", ");
+const formerNames = org.other_names.filter((n) => !n.is_current);
+const otherCurrentNames = org.other_names.filter((n) => n.is_current);
+const probableCount = mandates.filter((m) => m.link_method === "name").length;
+const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
+const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org.req_snapshot_date)}`;
+---
+
+<Base title={`${org.name} : contrats publics et lobbying`} description={`Contrats publics, lobbying et fiche du Registre des entreprises de ${org.name} (NEQ ${org.neq}).`}>
+  <header class="org-head">
+    <p class="small muted"><a href="/">Recherche</a> / Organisation</p>
+    <h1>{org.name}</h1>
+    <p class="muted">
+      NEQ {org.neq}<Info tip="Numéro d'entreprise du Québec : identifiant unique attribué par le Registre des entreprises. Il sert à relier les sources entre elles." />
+      {org.seao_locality && <> · {org.seao_locality}</>}
+      {org.req_status && (
+        <> · <span class={`badge ${org.req_is_active ? "" : "inactive"}`}>{org.req_status}</span></>
+      )}
+    </p>
+  </header>
+
+  <!-- B. 3 big figures -->
+  <section class="figures" aria-label="En bref">
+    <div class="figure">
+      <span class="fig-label">Contrats obtenus<Info tip="Nombre d'adjudications au SEAO où cette organisation est le fournisseur retenu, toutes années confondues." /></span>
+      <span class="fig-value">{formatInt(org.contract_count)}</span>
+      <span class="source">{formatDate(org.first_award_utc)} au {formatDate(org.last_award_utc)}</span>
+    </div>
+    <div class="figure">
+      <span class="fig-label">Montant total<Info tip="Somme des montants finaux : montant du contrat signé (modifications comprises) s'il est connu, sinon montant adjugé. En dollars courants, taxes selon la déclaration de l'organisme." /></span>
+      <span class="fig-value money">{formatMoneyShort(org.total_amount)}</span>
+      <span class="source">{formatMoney(org.total_amount)}</span>
+    </div>
+    <div class="figure">
+      <span class="fig-label">De gré à gré<Info tip="Part des contrats accordés sans appel d'offres (« contrat de gré à gré » au SEAO), parmi les contrats dont le mode d'adjudication est connu." /></span>
+      <span class="fig-value">{formatPct(directShare)}</span>
+      <span class="source">{formatInt(org.direct_award_count)} sur {formatInt(org.known_method_count)} · {formatMoneyShort(org.direct_award_amount)}</span>
+    </div>
+  </section>
+  <p class="source">Source : {seaoSource}.</p>
+
+  <!-- A. Identity -->
+  <h2>Identité</h2>
+  {org.is_in_req ? (
+    <dl class="identity">
+      <dt>Nom légal</dt><dd>{org.req_legal_name ?? "—"}</dd>
+      {otherCurrentNames.length > 0 && (<><dt>Autres noms</dt><dd>{otherCurrentNames.map((n) => n.name).join(" · ")}</dd></>)}
+      {formerNames.length > 0 && (
+        <>
+          <dt>Anciens noms</dt>
+          <dd>
+            <ul class="plain">
+              {formerNames.map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
+            </ul>
+          </dd>
+        </>
+      )}
+      <dt>Forme juridique</dt><dd>{org.req_legal_form ?? "—"}</dd>
+      <dt>Constitution</dt><dd>{formatDateLong(org.req_incorporation_date ?? org.req_registration_date)}</dd>
+      <dt>Activité</dt><dd>{org.req_activity ?? "—"}</dd>
+      <dt>Employés au Québec</dt><dd>{org.req_employees_range ?? "—"}</dd>
+      <dt>Adresse du domicile</dt><dd>{address || "—"}</dd>
+    </dl>
+  ) : (
+    <p class="muted">Ce NEQ est absent du dernier fichier du Registre des entreprises : fiche d'identité non disponible.</p>
+  )}
+  <p class="source">Source : {reqSource}.</p>
+
+  <!-- C. Contracts -->
+  <h2 id="contrats">Contrats</h2>
+  <div class="toolbar">
+    <p class="small muted">
+      {isTruncated ? `${formatInt(contracts.length)} contrats les plus récents sur ${formatInt(org.contract_count)}.` : `${formatInt(contracts.length)} contrats.`}{" "}
+      Cliquez un en-tête pour trier.
+    </p>
+    <button type="button" id="export">Exporter (CSV)</button>
+  </div>
+  <div class="table-scroll">
+    <table id="contracts">
+      <thead>
+        <tr>
+          <th data-sort="date" aria-sort="descending">Date</th>
+          <th data-sort="buyer">Organisme public</th>
+          <th>Objet</th>
+          <th data-sort="amount" class="num">Montant final<Info tip="Montant du contrat signé, modifications comprises, sinon montant adjugé." /></th>
+          <th data-sort="direct">Gré à gré<Info tip="Contrat accordé sans appel d'offres." /></th>
+          <th data-sort="lobby">Lobbying avant<Info tip="Mandats de lobbying de cette organisation visant cet organisme public, commencés dans les 2 ans précédant l'adjudication. Une coïncidence de dates ne prouve aucun lien de cause." /></th>
+        </tr>
+      </thead>
+      <tbody>
+        {contracts.map((c) => {
+          const before = lobbyingBefore(c, mandates);
+          const confirmed = before.filter((m) => m.link_method === "neq").length;
+          const probable = before.length - confirmed;
+          return (
+            <tr
+              data-date={isoDate(c.award_date_utc)}
+              data-buyer={c.buyer_name}
+              data-title={c.tender_title ?? ""}
+              data-amount={c.amount ?? ""}
+              data-direct={c.is_direct_award == null ? "" : c.is_direct_award ? "oui" : "non"}
+              data-lobby={confirmed}
+              data-lobby-probable={probable}
+              data-url={c.seao_url ?? ""}
+            >
+              <td class="nowrap">{formatDate(c.award_date_utc)}</td>
+              <td>{buyerHref(c.buyer_name) ? <a href={buyerHref(c.buyer_name)}>{c.buyer_name}</a> : c.buyer_name}</td>
+              <td>
+                {c.seao_url ? <a href={c.seao_url} rel="noopener">{c.tender_title ?? "Sans titre"}</a> : c.tender_title}
+                {c.amendment_count ? <span class="small muted"> · {c.amendment_count} modification{c.amendment_count > 1 ? "s" : ""}</span> : null}
+              </td>
+              <td class="num">
+                <span class="money">{formatMoney(c.amount)}</span>
+                {c.is_amount_outlier && <Info tip="Montant du contrat et montant adjugé très différents (facteur 100 ou plus) au SEAO : à vérifier à la source." />}
+              </td>
+              <td>{c.is_direct_award == null ? "—" : c.is_direct_award ? "Oui" : "Non"}</td>
+              <td class="lobby-cell">
+                {confirmed > 0 && <a href="#lobbying" class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</a>}
+                {probable > 0 && <a href="#lobbying" class="badge probable" data-probable>{probable} probable{probable > 1 ? "s" : ""}</a>}
+              </td>
+            </tr>
+          );
+        })}
+      </tbody>
+    </table>
+  </div>
+  <p class="source">Source : {seaoSource}. Chaque objet mène à l'avis original au SEAO.</p>
+
+  <!-- D. Lobbying -->
+  <h2 id="lobbying">Lobbying</h2>
+  {mandates.length === 0 ? (
+    <p class="muted">Aucun mandat de lobbying relié à cette organisation.</p>
+  ) : (
+    <>
+      {probableCount > 0 && (
+        <label class="toggle small">
+          <input type="checkbox" id="show-probable" checked />
+          Inclure les liens probables ({probableCount}), aussi dans l'export
+          <Info tip="Un lien probable relie un mandat à cette organisation par ressemblance de nom, sans NEQ commun. Il n'est pas confirmé." />
+        </label>
+      )}
+      <ul class="mandates">
+        {mandates.map((m) => (
+          <li class="mandate" data-probable={m.link_method === "name" ? "" : undefined}>
+            <div class="m-head">
+              <strong>{m.firm_name ? `${m.lobbyist_name}, ${m.firm_name}` : `${m.lobbyist_name} (lobbyiste d'entreprise)`}</strong>
+              <span class="small muted">{formatDate(m.from_date)} au {formatDate(m.to_date)}</span>
+            </div>
+            {m.link_method === "name" && (
+              <details class="probable-box">
+                <summary><span class="badge probable">Lien probable : nom similaire, NEQ non confirmé</span></summary>
+                <p class="small">
+                  Le mandat nomme le client « {m.client_name} », sans NEQ. Le nom ressemble à « {org.name} » (ressemblance
+                  {" "}{Math.round(m.link_confidence * 100)} %). Ce lien n'est pas confirmé : à vérifier avant de le citer.
+                </p>
+              </details>
+            )}
+            <p class="m-subject">{m.subject}</p>
+            <p class="small"><span class="muted">Institutions visées :</span> {m.institutions.map((i, k) => <>{k > 0 && " · "}{buyerHref(i) ? <a href={buyerHref(i)}>{i}</a> : i}</>)}</p>
+            <p class="source">Source : <a href={m.source_url} rel="noopener">Carrefour Lobby Québec</a>, mandat {m.mandate_id}.</p>
+          </li>
+        ))}
+      </ul>
+    </>
+  )}
+
+  <!-- F. Top buyers, folded -->
+  {org.top_buyers.length > 0 && (
+    <details class="buyers">
+      <summary>Principaux organismes publics clients</summary>
+      <table>
+        <thead><tr><th>Organisme public</th><th class="num">Contrats</th><th class="num">Montant</th></tr></thead>
+        <tbody>
+          {org.top_buyers.map((b) => (
+            <tr><td>{buyerHref(b.buyer_name) ? <a href={buyerHref(b.buyer_name)}>{b.buyer_name}</a> : b.buyer_name}</td><td class="num">{formatInt(b.contract_count)}</td><td class="num money">{formatMoney(b.total_amount)}</td></tr>
+          ))}
+        </tbody>
+      </table>
+      <p class="source">Source : {seaoSource}, tous les contrats de l'organisation.</p>
+    </details>
+  )}
+</Base>
+
+<script>
+  const table = document.getElementById("contracts") as HTMLTableElement;
+  const tbody = table.tBodies[0];
+  const toggle = document.getElementById("show-probable") as HTMLInputElement | null;
+
+  // Sort
+  table.querySelectorAll<HTMLTableCellElement>("th[data-sort]").forEach((th) =>
+    th.addEventListener("click", () => {
+      const key = th.dataset.sort!;
+      const asc = th.getAttribute("aria-sort") === "descending";
+      table.querySelectorAll("th").forEach((h) => h.removeAttribute("aria-sort"));
+      th.setAttribute("aria-sort", asc ? "ascending" : "descending");
+      const value = (tr: HTMLTableRowElement) => {
+        const v = tr.dataset[key] ?? "";
+        if (key === "amount" || key === "lobby") return Number(v || -1) + (key === "lobby" && showProbable() ? Number(tr.dataset.lobbyProbable) / 10 : 0);
+        return v;
+      };
+      const rows = [...tbody.rows].sort((a, b) => {
+        const x = value(a), y = value(b);
+        const cmp = typeof x === "number" ? x - (y as number) : String(x).localeCompare(String(y), "fr");
+        return asc ? cmp : -cmp;
+      });
+      tbody.append(...rows);
+    }),
+  );
+
+  // Probable links on/off
+  const showProbable = () => toggle?.checked ?? true;
+  toggle?.addEventListener("change", () => {
+    document.querySelectorAll<HTMLElement>("[data-probable]").forEach((el) => (el.hidden = !showProbable()));
+  });
+
+  // CSV export (dates ISO, amounts as numbers)
+  document.getElementById("export")!.addEventListener("click", () => {
+    const head = ["date", "organisme_public", "objet", "montant_final", "gre_a_gre", "mandats_lobbying_avant", "mandats_probables_avant", "url_seao"];
+    const quote = (s: string) => (/[",\n;]/.test(s) ? `"${s.replace(/"/g, '""')}"` : s);
+    const lines = [...tbody.rows].map((tr) => {
+      const d = tr.dataset;
+      return [d.date, d.buyer, d.title, d.amount, d.direct, d.lobby, showProbable() ? d.lobbyProbable : "", d.url]
+        .map((v) => quote(v ?? ""))
+        .join(",");
+    });
+    const blob = new Blob(["﻿" + [head.join(","), ...lines].join("\n")], { type: "text/csv;charset=utf-8" });
+    const a = document.createElement("a");
+    a.href = URL.createObjectURL(blob);
+    a.download = `contrats_${location.pathname.split("/").pop()}.csv`;
+    a.click();
+    URL.revokeObjectURL(a.href);
+  });
+</script>
+
+<style>
+  .org-head { margin-top: 32px; }
+  .org-head h1 { margin-top: 4px; }
+  .identity { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 8px; }
+  .identity dt { color: var(--text-muted); }
+  .identity dd { margin: 0; }
+  @media (max-width: 640px) {
+    .identity { grid-template-columns: 1fr; gap: 0; }
+    .identity dd { margin-bottom: 8px; }
+  }
+  .plain { list-style: none; margin: 0; padding: 0; }
+  .toolbar { display: flex; justify-content: space-between; align-items: center; gap: 12px; margin-bottom: 8px; }
+  .toolbar p { margin: 0; }
+  .nowrap { white-space: nowrap; }
+  .lobby-cell { white-space: nowrap; }
+  .lobby-cell .badge { text-decoration: none; margin-right: 4px; }
+  .table-scroll { max-height: 70vh; }
+  .toggle { display: flex; align-items: center; gap: 6px; margin-bottom: 12px; }
+  .mandates { list-style: none; padding: 0; margin: 0; display: grid; gap: 12px; }
+  .mandate { padding: 14px 16px; border: 1px solid var(--border); border-radius: var(--radius); }
+  .mandate[data-probable] { border-style: dashed; border-color: var(--probable); }
+  .mandate p { margin: 6px 0 0; }
+  .m-head { display: flex; justify-content: space-between; gap: 12px; flex-wrap: wrap; }
+  .probable-box { margin-top: 6px; }
+  .probable-box summary { list-style: none; font-weight: 400; }
+  .probable-box summary::-webkit-details-marker { display: none; }
+  .buyers { margin-top: 40px; }
+  .buyers table { margin-top: 12px; }
+  [hidden] { display: none !important; }
+</style>

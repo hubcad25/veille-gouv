@@ -1,0 +1,94 @@
+---
+// Contract amount per year, split in direct award (gré à gré, on the baseline) and other methods.
+// Inline SVG, no library. Hover: tooltip per bar; data table below for screen readers and exact values.
+import type { BuyerYear } from "../lib/data";
+import { formatMoney, formatMoneyShort, formatInt } from "../lib/format";
+
+interface Props {
+  years: BuyerYear[];
+  source: string;
+}
+const { years: all, source } = Astro.props;
+const years = all.slice(-10);
+
+const W = 720, H = 260, PAD_L = 56, PAD_B = 28, PAD_T = 12;
+const plotW = W - PAD_L - 8, plotH = H - PAD_B - PAD_T;
+const max = Math.max(...years.map((y) => y.total_amount ?? 0), 1);
+const step = niceStep(max / 4);
+const ticks = Array.from({ length: Math.floor(max / step) + 1 }, (_, i) => i * step);
+const top = Math.max(ticks[ticks.length - 1], max);
+const slot = plotW / years.length;
+const barW = Math.min(44, slot * 0.6);
+const y = (v: number) => PAD_T + plotH - (v / top) * plotH;
+
+function niceStep(raw: number) {
+  const p = 10 ** Math.floor(Math.log10(raw));
+  return [1, 2, 2.5, 5, 10].map((m) => m * p).find((s) => s >= raw)!;
+}
+
+// Bar with a 4px rounded top, square on the baseline.
+function bar(x: number, y0: number, y1: number, w: number, roundTop: boolean) {
+  const h = y0 - y1;
+  if (h <= 0) return "";
+  const r = roundTop ? Math.min(4, h, w / 2) : 0;
+  return `M${x},${y0} V${y1 + r} Q${x},${y1} ${x + r},${y1} H${x + w - r} Q${x + w},${y1} ${x + w},${y1 + r} V${y0} Z`;
+}
+---
+
+<figure class="chart">
+  <figcaption>
+    <span class="legend"><i style="background: var(--series-direct)"></i>Gré à gré</span>
+    <span class="legend"><i style="background: var(--series-other)"></i>Autres modes (appel d'offres, etc.)</span>
+  </figcaption>
+  <svg viewBox={`0 0 ${W} ${H}`} role="img" aria-label="Montant des contrats par année, part de gré à gré">
+    {ticks.map((t) => (
+      <g>
+        <line x1={PAD_L} x2={W - 8} y1={y(t)} y2={y(t)} class="grid" />
+        <text x={PAD_L - 8} y={y(t) + 4} class="axis" text-anchor="end">{formatMoneyShort(t)}</text>
+      </g>
+    ))}
+    {years.map((yr, i) => {
+      const x = PAD_L + i * slot + (slot - barW) / 2;
+      const direct = yr.direct_award_amount ?? 0;
+      const total = yr.total_amount ?? 0;
+      const base = y(0), yDirect = y(direct), yTotal = y(total);
+      const gap = direct > 0 && total > direct ? 2 : 0;
+      return (
+        <g class="bar" tabindex="0">
+          <title>{`${yr.year} : ${formatMoney(total)} (${formatInt(yr.contract_count)} contrats), dont ${formatMoney(direct)} de gré à gré (${formatInt(yr.direct_award_count)})`}</title>
+          <rect x={PAD_L + i * slot} y={PAD_T} width={slot} height={plotH} class="hit" />
+          <path d={bar(x, base, yDirect, barW, total <= direct)} fill="var(--series-direct)" />
+          <path d={bar(x, yDirect - gap, yTotal, barW, true)} fill="var(--series-other)" />
+          <text x={x + barW / 2} y={H - 8} class="axis" text-anchor="middle">{yr.year}</text>
+        </g>
+      );
+    })}
+  </svg>
+  <details class="small">
+    <summary>Voir les données</summary>
+    <table>
+      <thead><tr><th>Année</th><th class="num">Contrats</th><th class="num">Montant</th><th class="num">Gré à gré</th><th class="num">Montant gré à gré</th></tr></thead>
+      <tbody>
+        {years.map((yr) => (
+          <tr><td>{yr.year}</td><td class="num">{formatInt(yr.contract_count)}</td><td class="num">{formatMoney(yr.total_amount)}</td><td class="num">{formatInt(yr.direct_award_count)}</td><td class="num">{formatMoney(yr.direct_award_amount)}</td></tr>
+        ))}
+      </tbody>
+    </table>
+  </details>
+  <p class="source">Source : {source}. Année de l'adjudication, heure du Québec.</p>
+</figure>
+
+<style>
+  .chart { margin: 0; }
+  figcaption { display: flex; gap: 16px; flex-wrap: wrap; font-size: 0.85rem; margin-bottom: 6px; }
+  .legend { display: inline-flex; align-items: center; gap: 6px; }
+  .legend i { width: 12px; height: 12px; border-radius: 3px; display: inline-block; }
+  svg { width: 100%; height: auto; display: block; }
+  .grid { stroke: var(--border); stroke-width: 1; }
+  .axis { fill: var(--text-muted); font-size: 12px; font-family: var(--font); }
+  .hit { fill: transparent; }
+  .bar:hover .hit, .bar:focus .hit { fill: var(--bg-soft); }
+  .bar:focus { outline: none; }
+  details { margin-top: 8px; }
+  details table { margin-top: 8px; }
+</style>
