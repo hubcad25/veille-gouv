@@ -35,6 +35,18 @@ Schémas des flux de données, écrits en code (R + ggplot2) pour vivre dans git
 | `stg_req__entreprises` | STAGING | 1 entreprise (NEQ) du dernier snapshot : statut, `is_active`, forme juridique, activité, employés, adresse, `legal_name` et `display_name` | `REQ_COMPANY` + `REQ_CODE_VALUE` + meilleur nom de `stg_req__noms` ; 1 ligne décalée réalignée | dbt (vue) |
 | `SOURCE_HEALTH` (ligne REQ) | MARTS | âge du snapshot et `unknown_neq_pct` : part des NEQ fournisseurs SEAO (90 derniers jours) absents du dernier snapshot | `INGESTION_LOG`, `SEAO_WEEKLY`, `REQ_COMPANY` | vue SQL ; recharger le REQ si > 2 % ou > 90 jours |
 | Issue « REQ à jour : lancer /req-update » | GitHub | 1 issue ouverte à la fois (commentée ensuite) quand la ligne REQ est `LATE` | ligne REQ de `SOURCE_HEALTH` | `scripts/req_monitor.py`, workflow `req_monitor.yml` chaque jour ; fermée par `/req-update` |
+| `REQ_API_RESPONSE` *(prévu)* | RAW | 1 appel à l'API REQ par NEQ : NEQ, JSON brut, `fetched_at_utc` ; ajout seulement, jamais modifié | API « dossier d'une entreprise par NEQ » du Registraire (accès à demander, rencontre à planifier) | `scripts/req_api_fetch.py`, GitHub Actions lun. + mar. après `seao_sync.py` ; 1 ligne `INGESTION_LOG` par exécution (`source = REQ_API`) |
+| `stg_req__entreprises` *(prévu : ajout API)* | STAGING | + les NEQ absents du dernier ZIP, pris dans la réponse API la plus récente ; dès qu'un ZIP contient le NEQ, le ZIP l'emporte | `REQ_API_RESPONSE` | dbt (vue), étape 2 |
+
+### Quand retélécharger le ZIP du REQ (prévu)
+
+Le ZIP reste la base ; l'API ne comble que les NEQ fournisseurs SEAO absents du dernier ZIP (0 à 5 par semaine sur ~2 200 NEQ, juin–nov. 2026). Contrôles, du plus fort au plus faible :
+
+1. **Nouveau ZIP publié** : `metadata_modified` du jeu de données sur Données Québec (API CKAN `package_show`, pas derrière Cloudflare) est plus récent que le dernier chargement REQ. Lu par `req_monitor.py`.
+2. **Écart API ↔ ZIP** : chaque exécution de `req_api_fetch.py` interroge aussi ~20 NEQ témoins (fournisseurs SEAO actifs, tirés au hasard) ; si plus de 5 % ont un statut ou un nom différent du ZIP, le ZIP est périmé.
+3. **Âge du snapshot** : plus de 90 jours (filet de sécurité, inchangé).
+
+Les NEQ témoins servent aussi de **ping** : au moins un appel par exécution, même sans NEQ inconnu. `SOURCE_HEALTH` aura une ligne `REQ_API` (cadence 7 jours, alerte après 10). Le seuil `unknown_neq_pct` > 2 % devient un contrôle de l'API : au-delà, après les appels, l'API ne comble plus les trous.
 
 ## Carrefour Lobby (RAW prêt en simulation, API en attente d'autorisation)
 

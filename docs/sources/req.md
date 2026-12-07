@@ -66,6 +66,15 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - `INTVAL_EMPLO_QUE` a deux codes « Non déclaré » (`N` et `P`).
 - Tous les codes (`ACT_ECON`, `REGIM_JURI`, etc.) trouvent leur libellé dans `DomaineValeur.csv` ; toutes les dates se lisent en `DATE`.
 
+## 2 quater. Réponse du Registraire et plan ZIP + API (2026-12-07)
+
+- Demande du 2026-12-04 (`groupe.pilotage@req.gouv.qc.ca`) : déposer le ZIP sur Données Québec, ou une adresse accessible par script.
+- Réponse (Diffusion-Massive@req.gouv.qc.ca) : **le ZIP ne sera pas déposé sur Données Québec, « pour une raison juridique »** ; rien sur l'accès par script. Ils proposent deux API : dossier d'une entreprise **par NEQ**, et **recherche par nom**, et une rencontre pour les présenter.
+- Le ZIP reste donc téléchargé à la main (`/req-update`, Chrome).
+- Besoin réel mesuré (RAW, juin–nov. 2026) : ~2 200 NEQ fournisseurs SEAO par semaine, dont 70 à 180 nouveaux et **0 à 5 absents du dernier ZIP**.
+- Plan (prévu, en attente de l'accès) : ZIP comme base, API par NEQ pour les seuls NEQ absents + ~20 NEQ témoins par exécution (ping et mesure de l'écart ZIP ↔ API). Détail des tables et des contrôles : `docs/architecture/README.md`, section REQ.
+- À demander à la rencontre : coût, limite d'appels, licence des réponses de l'API (le ZIP est en CC BY-NC-SA).
+
 ## 3. Schéma détaillé (6 fichiers CSV, séparateur `,`, encodage UTF-8)
 
 Source : guide d'utilisation officiel PDF (`in-5372025-11.pdf`, téléchargé avec succès depuis

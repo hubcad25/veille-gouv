@@ -7,11 +7,12 @@ source(file.path(if (length(a <- grep("--file=", commandArgs(FALSE), value = TRU
 # Zones (clusters) ------------------------------------------------------------
 zones <- tribble(
   ~id,       ~title,                       ~subtitle,                              ~xmin, ~xmax, ~ymin, ~ymax, ~fill,     ~col,      ~planned,
-  "src",     "Registraire (REQ)",          "source externe",                        0.2,   3.2,   1.3,   4.6,   "#f1f5f9", "#94a3b8", FALSE,
+  "src",     "Registraire (REQ)",          "source externe",                        0.2,   3.2,  -2.9,   4.6,   "#f1f5f9", "#94a3b8", FALSE,
   "local",   "/req-update",                "skill qui enchaîne ces étapes",         3.6,   7.0,   0.6,   7.6,   "#fefce8", "#ca8a04", FALSE,
+  "gha_api", "GitHub Actions",             "lun. + mar., après seao_sync.py",       3.6,   7.0,  -2.9,   0.2,   "#f5f3ff", "#8b5cf6", TRUE,
   "gha",     "GitHub Actions",             "chaque jour",                           3.6,   7.0,   8.0,  10.3,   "#f5f3ff", "#8b5cf6", FALSE,
-  "sf",      "Snowflake · VEILLE_GOUV",    NA,                                      7.4,  19.5,  -0.25, 10.5,   NA,        "#0ea5e9", FALSE,
-  "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5,  0.4,   8.0,   "#dcfce7", "#16a34a", FALSE,
+  "sf",      "Snowflake · VEILLE_GOUV",    NA,                                      7.4,  19.5,  -3.55, 10.5,   NA,        "#0ea5e9", FALSE,
+  "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5, -2.9,   8.0,   "#dcfce7", "#16a34a", FALSE,
   "staging", "STAGING",                    "nettoyé, typé · dbt (vues)",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
   "marts",   "MARTS",                      "prêt à consulter · étape 2+",           16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", TRUE
@@ -22,6 +23,10 @@ zones <- tribble(
 nodes <- tribble(
   ~id,       ~x,   ~y,   ~w,  ~h,   ~title,                     ~body,                                            ~fill,     ~col,      ~planned,
   "zip",     1.7,  3.0,  2.6, 1.3,  "ZIP du REQ",               "6 CSV · 270 Mo\n2×/mois, sans archives",        "white",   "#334155", FALSE,
+  "api",     1.7, -1.4,  2.6, 1.1,  "API REQ (par NEQ)",        "1 entreprise par appel\naccès à demander",   "white",   "#334155", TRUE,
+  "fetch",   5.3, -1.4,  3.0, 1.3,  "req_api_fetch.py",         "NEQ SEAO absents du ZIP\n+ 20 NEQ témoins\n+ INGESTION_LOG", "white", "#334155", TRUE,
+  "apiresp", 9.6, -1.4,  3.4, 1.1,  "REQ_API_RESPONSE",         "1 appel = 1 ligne\nJSON brut, ajout seul",   "white",   "#334155", TRUE,
+  "ckan",    1.7,  7.3,  2.6, 1.1,  "Données Québec",           "CKAN : date de\npublication du ZIP",       "white",   "#334155", TRUE,
   "chrome",  5.3,  2.0,  3.0, 1.1,  "Chrome",                   "vrai navigateur\n(Cloudflare bloque curl)", "white", "#334155", FALSE,
   "load",    5.3,  4.3,  3.0, 1.1,  "req_load.py",              "ZIP → 6 CSV compressés\n1 snapshot daté",       "white",   "#334155", FALSE,
   "checks",  5.3,  6.8,  3.0, 1.1,  "ingestion_checks.py",      "contrôles après\nle chargement",                "white",   "#334155", FALSE,
@@ -50,16 +55,20 @@ edges <- list(
   list(from = "load",    to = "stage",   path = elbow(R("load", -0.25), L("stage"), 7.2), label = "PUT", lx = 7.2, ly = 2.9),
   list(from = "stage",   to = "tables",  path = list(B("stage"), T("tables")), label = "COPY INTO", lx = 9.6, ly = 3.05),
   list(from = "load",    to = "log",     path = elbow(R("load", 0.25), L("log", -0.25), 7.2), label = "même transaction\n(6 CSV ou rien)", lx = 7.2, ly = 5.6),
+  list(from = "api",     to = "fetch",   path = list(R("api"), L("fetch")), label = "JSON", lx = 3.4, ly = -1.7),
+  list(from = "fetch",   to = "apiresp", path = list(R("fetch"), L("apiresp")), label = "INSERT", lx = 7.35, ly = -1.7),
+  list(from = "apiresp", to = "ent",     path = elbow(R("apiresp"), L("ent", -0.35), 11.95), label = "NEQ absents\ndu ZIP", lx = 11.95, ly = -0.2),
+  list(from = "ckan",    to = "monitor", path = list(R("ckan"), c(3.35, 7.3), c(3.35, 9.15), L("monitor", -0.3))),
   list(from = "tables",  to = "ent",     path = elbow(R("tables", -0.4), L("ent"), 11.8)),
   list(from = "tables",  to = "noms",    path = elbow(R("tables", 0), L("noms"), 11.8)),
   list(from = "tables",  to = "etab",    path = elbow(R("tables", 0.4), L("etab"), 11.8)),
   list(from = "ent",     to = "dim",     path = elbow(R("ent"), L("dim", -0.3), 16.1), label = "NEQ", lx = 16.1, ly = 3.0),
   list(from = "noms",    to = "dim",     path = elbow(R("noms"), L("dim", 0.0), 16.25)),
   list(from = "autres",  to = "dim",     path = elbow(R("autres"), L("dim", 0.3), 16.1), label = "NEQ", lx = 16.1, ly = 6.2, col = muted),
-  list(from = "monitor", to = "issue",   path = list(L("monitor"), R("issue")), label = "si seuil dépassé", lx = 3.4, ly = 8.9, col = "#dc2626"),
+  list(from = "monitor", to = "issue",   path = list(L("monitor"), R("issue")), label = "si dépassé", lx = 3.4, ly = 9.75, col = "#dc2626"),
   list(from = "health",  to = "monitor", path = list(L("health", 0.15), R("monitor", 0)), label = "seuils REQ", lx = 9.0, ly = 9.45),
   list(from = "log",     to = "health",  path = list(B("log", 0.6), c(10.2, 9.15), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.15),
   list(from = "health",  to = "app",     path = list(R("health"), c(21.9, 9.3), B("app")))
 )
 
-draw_flow(zones, nodes, edges, file.path(script_dir(), "req.png"), xlim = c(0, 23.2), ylim = c(-0.45, 10.7))
+draw_flow(zones, nodes, edges, file.path(script_dir(), "req.png"), xlim = c(0, 23.2), ylim = c(-3.75, 10.7))
