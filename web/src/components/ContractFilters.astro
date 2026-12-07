@@ -2,10 +2,9 @@
 // Shared filter bar for /contrats and /classements, in one row above the table. Also exposes the
 // organisation and buyer slugs to client scripts (window.__links, read by lib/contracts-client.ts).
 import Info from "./Info.astro";
-import { buyers, organisationSlugs, buyerSlugs } from "../lib/data";
+import { organisationSlugs, buyerSlugs } from "../lib/data";
 
 const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
-const buyerNames = buyers.map((b) => b.buyer_name).sort((a, b) => a.localeCompare(b, "fr"));
 ---
 
 <form id="filters" class="filters" onsubmit="return false">
@@ -13,13 +12,22 @@ const buyerNames = buyers.map((b) => b.buyer_name).sort((a, b) => a.localeCompar
     <span>Recherche</span>
     <input type="search" name="q" placeholder="Objet, fournisseur ou organisme public" />
   </label>
-  <label class="buyer">
-    <span>Organisme public</span>
-    <select name="buyer">
-      <option value="">Tous</option>
-      {buyerNames.map((n) => <option value={n}>{n}</option>)}
-    </select>
-  </label>
+  <div class="field chips-field">
+    <span>Organismes publics</span>
+    <div class="chips" data-chips="buyer">
+      <span class="chip-list"></span>
+      <input type="text" autocomplete="off" placeholder="Ajouter un organisme…" aria-label="Ajouter un organisme public" />
+      <ul class="suggest" role="listbox" hidden></ul>
+    </div>
+  </div>
+  <div class="field chips-field">
+    <span>Fournisseurs</span>
+    <div class="chips" data-chips="supplier">
+      <span class="chip-list"></span>
+      <input type="text" autocomplete="off" placeholder="Ajouter un fournisseur ou un NEQ…" aria-label="Ajouter un fournisseur" />
+      <ul class="suggest" role="listbox" hidden></ul>
+    </div>
+  </div>
   <label>
     <span>De</span>
     <select name="from">{years.map((y) => <option value={y}>{y}</option>)}</select>
@@ -54,7 +62,53 @@ const buyerNames = buyers.map((b) => b.buyer_name).sort((a, b) => a.localeCompar
   .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 20px 0 12px; }
   .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
   .grow { flex: 1 1 240px; }
-  .buyer select { max-width: 260px; }
+  .field { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
+  .chips-field { flex: 1 1 calc(50% - 6px); min-width: 280px; }
+  .chips {
+    position: relative;
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    cursor: text;
+  }
+  .chips:focus-within { border-color: var(--brand); }
+  .chips :global(.chip-list) { display: contents; }
+  .chips :global(.chip) {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 2px 4px 2px 10px;
+    border-radius: 999px;
+    background: var(--brand-soft);
+    color: var(--brand);
+    font-size: 0.85rem;
+    max-width: 100%;
+  }
+  .chips :global(.chip button) { border: 0; background: none; color: inherit; padding: 0 6px; font-size: 1rem; line-height: 1; }
+  .chips input { flex: 1 1 200px; border: 0 !important; padding: 5px 4px !important; outline: none; }
+  .suggest {
+    position: absolute;
+    top: calc(100% + 4px);
+    left: 0;
+    right: 0;
+    z-index: 20;
+    margin: 0;
+    padding: 4px 0;
+    list-style: none;
+    background: var(--bg);
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    box-shadow: 0 6px 20px rgb(0 0 0 / 0.15);
+    max-height: 320px;
+    overflow-y: auto;
+  }
+  .suggest :global(li) { padding: 7px 12px; color: var(--text); font-size: 0.9rem; cursor: pointer; }
+  .suggest :global(li.active), .suggest :global(li[data-i]:hover) { background: var(--bg-soft); }
   .amount input { width: 110px; }
   .filters input, .filters select {
     font: inherit;

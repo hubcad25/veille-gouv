@@ -40,7 +40,7 @@ import { formatDateLong } from "../lib/format";
 
 <script>
   import { formatMoney, formatInt, formatMoneyShort } from "../lib/format";
-  import { loadRows, readFilters, matches, orgLink, buyerLink, esc, downloadCsv, renderPager, type Row } from "../lib/contracts-client";
+  import { loadRows, readFilters, matches, orgLink, buyerLink, esc, downloadCsv, renderPager, initChips, onFilterInput, type Row } from "../lib/contracts-client";
 
   const PAGE = 50;
   const form = document.getElementById("filters") as HTMLFormElement;
@@ -54,6 +54,7 @@ import { formatDateLong } from "../lib/format";
 
   loadRows().then((rows) => {
     all = rows;
+    initChips(form, rows, apply);
     apply();
   });
 
@@ -90,7 +91,7 @@ import { formatDateLong } from "../lib/format";
     });
   }
 
-  form.addEventListener("input", apply);
+  onFilterInput(form, apply);
   document.querySelectorAll<HTMLTableCellElement>("th[data-col]").forEach((th) =>
     th.addEventListener("click", () => {
       const col = Number(th.dataset.col);

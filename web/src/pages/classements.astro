@@ -50,7 +50,8 @@ import { formatDateLong } from "../lib/format";
 
 <script>
   import { formatMoney, formatInt, formatMoneyShort, formatPct } from "../lib/format";
-  import { loadRows, readFilters, matches, orgLink, buyerLink, downloadCsv, renderPager, type Row } from "../lib/contracts-client";
+  import { contractsUrl } from "../lib/urls";
+  import { loadRows, readFilters, matches, orgLink, buyerLink, downloadCsv, renderPager, initChips, onFilterInput, type Row } from "../lib/contracts-client";
 
   type Mode = "supplier" | "buyer";
   type Agg = { key: string; name: string; amount: number; count: number; known: number; directN: number; partners: Map<string, number>; top: string; directShare: number | null };
@@ -67,6 +68,7 @@ import { formatDateLong } from "../lib/format";
 
   loadRows().then((rows) => {
     all = rows;
+    initChips(form, rows, apply);
     apply();
   });
 
@@ -105,9 +107,11 @@ import { formatDateLong } from "../lib/format";
   }
 
   function topCell(g: Agg) {
-    if (mode === "supplier") return buyerLink(g.top);
+    if (mode === "supplier") {
+      return `${buyerLink(g.top)} · <a href="${contractsUrl({ supplier: g.key, buyer: g.top })}">contrats</a>`;
+    }
     const [key, name] = g.top.split("\u0000");
-    return orgLink(key, name);
+    return `${orgLink(key, name)} · <a href="${contractsUrl({ supplier: key, buyer: g.key })}">contrats</a>`;
   }
 
   function render() {
@@ -119,7 +123,7 @@ import { formatDateLong } from "../lib/format";
         <td class="num muted">${page * PAGE + i + 1}</td>
         <td>${mode === "supplier" ? orgLink(g.key, g.name) : buyerLink(g.name)}</td>
         <td class="num money">${formatMoney(g.amount)}</td>
-        <td class="num">${formatInt(g.count)}</td>
+        <td class="num"><a href="${contractsUrl(mode === "supplier" ? { supplier: g.key } : { buyer: g.key })}">${formatInt(g.count)}</a></td>
         <td class="num">${formatPct(g.directShare)}</td>
         <td class="num">${formatInt(g.partners.size)}</td>
         <td class="small">${topCell(g)}</td></tr>`)
@@ -130,7 +134,7 @@ import { formatDateLong } from "../lib/format";
     });
   }
 
-  form.addEventListener("input", apply);
+  onFilterInput(form, apply);
 
   document.querySelectorAll<HTMLButtonElement>("[data-mode]").forEach((b) =>
     b.addEventListener("click", () => {

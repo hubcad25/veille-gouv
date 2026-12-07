@@ -5,6 +5,7 @@ import Base from "../../layouts/Base.astro";
 import Info from "../../components/Info.astro";
 import { organisations, organisationSlug, contractsOf, mandatesOf, lobbyingBefore, buyerHref, freshness, type Organisation } from "../../lib/data";
 import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong, isoDate } from "../../lib/format";
+import { contractsUrl } from "../../lib/urls";
 
 export function getStaticPaths() {
   return organisations.map((org) => ({ params: { id: organisationSlug(org.organisation_key) }, props: { org } }));
@@ -102,7 +103,8 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
   <div class="toolbar">
     <p class="small muted">
       {isTruncated ? `${formatInt(contracts.length)} contrats les plus récents sur ${formatInt(org.contract_count)}.` : `${formatInt(contracts.length)} contrat${contracts.length > 1 ? "s" : ""}.`}{" "}
-      Cliquez un en-tête pour trier.
+      Cliquez un en-tête pour trier.{" "}
+      <a href={contractsUrl({ supplier: org.organisation_key })}>Filtrer dans la liste des contrats</a>
     </p>
     <button type="button" id="export">Exporter (CSV)</button>
   </div>
@@ -197,13 +199,18 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
 
   <!-- F. Top buyers, folded -->
   {org.top_buyers.length > 0 && (
-    <details class="buyers">
+    <details class="buyers" open>
       <summary>Principaux organismes publics clients</summary>
       <table>
-        <thead><tr><th>Organisme public</th><th class="num">Contrats</th><th class="num">Montant</th></tr></thead>
+        <thead><tr><th>Organisme public</th><th class="num">Contrats</th><th class="num">Montant</th><th></th></tr></thead>
         <tbody>
           {org.top_buyers.map((b) => (
-            <tr><td>{buyerHref(b.buyer_name) ? <a href={buyerHref(b.buyer_name)}>{b.buyer_name}</a> : b.buyer_name}</td><td class="num">{formatInt(b.contract_count)}</td><td class="num money">{formatMoney(b.total_amount)}</td></tr>
+            <tr>
+              <td>{buyerHref(b.buyer_name) ? <a href={buyerHref(b.buyer_name)}>{b.buyer_name}</a> : b.buyer_name}</td>
+              <td class="num">{formatInt(b.contract_count)}</td>
+              <td class="num money">{formatMoney(b.total_amount)}</td>
+              <td class="nowrap"><a href={contractsUrl({ supplier: org.organisation_key, buyer: b.buyer_name })}>Voir les contrats</a></td>
+            </tr>
           ))}
         </tbody>
       </table>

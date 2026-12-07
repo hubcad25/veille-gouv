@@ -6,6 +6,7 @@ import Info from "../../components/Info.astro";
 import YearBars from "../../components/YearBars.astro";
 import { buyers, buyerSlug, contractsOfBuyer, mandatesTargeting, organisationHref, freshness, type PublicBuyer } from "../../lib/data";
 import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong } from "../../lib/format";
+import { contractsUrl } from "../../lib/urls";
 
 export function getStaticPaths() {
   return buyers.map((buyer) => ({ params: { slug: buyerSlug(buyer.buyer_name) }, props: { buyer } }));
@@ -51,7 +52,7 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
   <h2>Principaux fournisseurs</h2>
   <div class="table-scroll">
     <table>
-      <thead><tr><th>Fournisseur</th><th class="num">Contrats</th><th class="num">Gré à gré</th><th class="num">Montant</th></tr></thead>
+      <thead><tr><th>Fournisseur</th><th class="num">Contrats</th><th class="num">Gré à gré</th><th class="num">Montant</th><th></th></tr></thead>
       <tbody>
         {buyer.top_suppliers.map((s) => {
           const href = organisationHref(s.organisation_key);
@@ -61,6 +62,7 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
               <td class="num">{formatInt(s.contract_count)}</td>
               <td class="num">{formatInt(s.direct_award_count)}</td>
               <td class="num money">{formatMoney(s.total_amount)}</td>
+              <td class="nowrap"><a href={contractsUrl({ supplier: s.organisation_key, buyer: buyer.buyer_name })}>Voir les contrats</a></td>
             </tr>
           );
         })}
@@ -104,7 +106,10 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
   )}
 
   <h2>Contrats récents</h2>
-  <p class="small muted">{formatInt(contracts.length)} contrats les plus récents sur {formatInt(buyer.contract_count)}.</p>
+  <p class="small muted">
+    {formatInt(contracts.length)} contrats les plus récents sur {formatInt(buyer.contract_count)}.{" "}
+    <a href={contractsUrl({ buyer: buyer.buyer_name })}>Filtrer dans la liste des contrats</a>
+  </p>
   <div class="table-scroll">
     <table>
       <thead><tr><th>Date</th><th>Fournisseur retenu</th><th>Objet</th><th class="num">Montant final</th><th>Gré à gré</th></tr></thead>
