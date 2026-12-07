@@ -85,6 +85,42 @@ Résultat de la passe facile : `dim_organisation` 63 948 → 60 186 lignes, fich
 
 Exclus : consortiums sans NEQ propre, personnes, entreprises hors Québec (absentes du REQ). Un consortium inscrit au REQ (« Groupement de personnes », SEP) a son propre NEQ et est rattaché à celui-ci.
 
+### Enquête 3.2b (2026-12-07)
+
+Enquête seulement (SQL en lecture, aucun modèle changé). Base : les 15 282 fiches `NAME:` de `dim_organisation` après 3.2a, montants = somme de `fct_contrat.amount`. Codes postaux : SEAO = tous ceux de la fiche (`stg_seao__adjudications` + `stg_seao__fournisseurs`) ; REQ = siège (`stg_req__entreprises.address_line2..4`) + établissements (`RAW.REQ_ESTABLISHMENT.LIGN2..4_ADR`, dernier snapshot), code extrait en fin d'adresse.
+
+**Catégories** (exclusives, attribuées dans cet ordre ; total 15 282 fiches, 32 185 adjudications, 15,24 G$) :
+
+| # | Catégorie | Règle | Fiches | Adj. | G$ | Exemples |
+|---|---|---|---|---|---|---|
+| 1 | Plusieurs NEQ | clé = nom (tous types) de 2 NEQ ou plus | 1 484 | 4 001 | 5,25 | Epic (7 NEQ, 2,02 G$), Microsoft Corporation (0,61 G$), Ville de Longueuil |
+| 2 | Autre nom d'un seul NEQ | clé = « autre nom » d'un seul NEQ (exclu en 3.2a) | 775 | 1 752 | 0,65 | CRT - L.A. Hébert Ltée, Produits médicaux Johnson & Johnson, Consortium Stantec - Tetra Tech |
+| 3 | Organisme public | nom commence par Ministère, Ville, MRC, CISSS, Université, Cégep, Société de transport… | 178 | 334 | 0,22 | Ville de Montréal Service des finances, Ministère de la Sécurité publique, University of Toronto |
+| 4 | Consortium | Consortium, Groupement, (Co)entreprise, SEP, JV, ou deux entreprises séparées par `/`, `+`, `\|`, « inc. et » | 412 | 536 | 1,79 | Société Conseil Groupe LGS / SAP (0,61 G$), Co-entreprise échangeur A-15/640 EBC-Demix, Groupement SNC-Lavalin/Stantec/HMM |
+| 5 | Personne | « NOM, Prénom », titre (Me, Dr, Honorable) ou prénom connu, 2 à 4 mots, sans mot d'entreprise | 3 432 | 5 292 | 0,46 | Madeleine Dubé, « Cyrenne, Denis », Me Anick Hébert notaire en fidéicommis |
+| 6 | Canada hors Québec | pays CAN, province ≠ QC | 2 135 | 6 336 | 2,24 | Canadian Research Knowledge Network, Viking Air, B. Braun |
+| 7 | Hors Canada | autre pays | 3 777 | 9 021 | 2,72 | VMware International (IE), Unowhy (FR), Masabi LLC |
+| 8 | Lieu inconnu | ni pays ni province | 848 | 1 327 | 0,25 | Min des Transports, Conduent, RStudio |
+| 9 | Québec sans correspondance | province QC (ou code postal G, H, J) | 2 241 | 3 586 | 1,67 | Zimmer Biomet Canada (0,57 G$), Payette Englobe, Sièges Ducharme Intl.(1991) |
+
+- Heuristiques vérifiées à la main : personnes 24/25 justes, consortiums 23/25. Les personnes sont sous-comptées : sur 40 fiches de la catégorie 9, ~25 sont des personnes, ~10 des entreprises (fautes, suffixes de lieu, divisions ; 254 fiches ont un suffixe « - … », « division » ou des parenthèses, 0,15 G$), ~5 autres (succession, fiducie, événement).
+- Les catégories 1 et 2 contiennent aussi 374 personnes (homonymes d'entreprises individuelles) et 78 consortiums.
+
+**Méthodes** (précision = liens jugés à la main sur un échantillon aléatoire : nom SEAO vs nom, activité et statut REQ) :
+
+| Méthode | Règle testée | Rendement | Précision | Recommandation |
+|---|---|---|---|---|
+| a. Autre nom + code postal | cat. 2, un code postal SEAO = un code postal REQ du NEQ | 149 fiches, 0,32 G$ (540 des 775 ont un code postal SEAO) | 19/20 (1 douteux : « Big Kahuna » → Molson, radiée) | **Oui.** Statut actif non exigé : Téluq, cégeps, conseils de bande sont « non immatriculés », des radiées sont justes. Sans code postal : ≈ 1/3 faux (3.2a) |
+| b1. Départage : nom légal actuel + immatriculée | cat. 1, un seul NEQ porte la clé comme nom légal actuel et est immatriculé | 678 fiches, 1,06 G$ | 20/20 (hors cas b2) | **Oui**, en premier |
+| b2. Départage : code postal | cat. 1, un seul NEQ a un code postal commun | 362 fiches, 1,84 G$ (Microsoft, Ville de Longueuil, Roche, Hydro-Québec, STM) | 17/20 + 3 douteux (marque d'un autre NEQ : Equifax, Teknika HBA → EXP) | **Oui**, en second |
+| b1 ∪ b2 | | 862 fiches, 2,46 G$ | 50 désaccords sur 178 : même nom réimmatriculé sous un nouveau NEQ après radiation (BMT Canada, Mosaic 3D, Claude Miville) ; le code postal pointe l'ancien NEQ | Désaccord : choisir selon la date d'adjudication vs dates REQ, sinon pas de lien. Epic (2,02 G$) reste `NAME:` |
+| c. Jaro-Winkler | cat. 9, bloc = 1er mot, écart de longueur ≤ 8 ; 1 028 fiches ont un candidat ≥ 0,90 (0,43 G$) | 0,90–0,95 : 462 / 0,26 G$ ; 0,95–0,98 : 125 / 0,05 G$ ; ≥ 0,98 : 83 / 0,04 G$ (meilleur candidat unique) | sans code postal : 2/15, 9/15, 13/15 | Non sans confirmation |
+| c + code postal | meilleur candidat unique et code postal commun | 0,90–0,95 : 28 ; 0,95–0,98 : 28 ; ≥ 0,98 : 39 (total 95 fiches, 0,12 G$) | 9/10, 10/10, 10/10 | **Oui, ≥ 0,90 + code postal + candidat unique**, faible rendement : basse priorité |
+| d. via_consortium | consortium (tous types) dont le nom exact est au REQ | 78 fiches, 0,56 G$ : 38 (0,29 G$) ne trouvent que des NEQ de consortiums (SEP, souvent un par projet : « Consortium CIMA+/WSP (3603-23-FE02) ») ; 40 (0,28 G$) un « autre nom » d'une firme membre (REQ : 1 320 autres noms de consortiums sur 913 NEQ ; Dessau 82, Stantec 36, Englobe 17) | Jaro-Winkler sur la cat. 4 : ≈ 60 % (autre projet, autres partenaires) | Pas de fusion (un consortium n'est pas Stantec) : relation consortium → membre, à l'étape 4 |
+| e. `NAME:` ↔ `NAME:` | même code postal SEAO et Jaro-Winkler ≥ 0,95, sans consortiums ni « Honorable » (juges à l'adresse du palais) | 231 paires, 420 fiches → 199 groupes (−221 fiches), 1,71 G$ concernés | ≥ 0,95 : 12/12 ; 0,90–0,95 : 8/12 ; 0,85–0,90 : surtout faux | **Oui, ≥ 0,95** |
+
+**Reste `NAME:` par choix** : hors Québec non inscrits au REQ (cat. 6 à 8 : 6 760 fiches, 5,2 G$ ; une filiale inscrite est trouvée par b), personnes (le REQ ouvert n'a pas leur nom), organismes publics sans NEQ (ils rejoindront les acheteurs), consortiums sans NEQ propre, noms trop génériques (Epic : 7 NEQ sans code postal commun).
+
 ## Vocabulaire
 
 - **Stage** (Snowflake) : un dossier de fichiers, comme un disque ; on y dépose les JSON avant de les lire. D'où le nom `SEAO_FILES`.
