@@ -67,13 +67,14 @@ RAW écrit et testable en simulation ; l'accès à l'API reste prévu (condition
 
 ## Résolution d'entités (prévu)
 
-![Résolution d'entités : 3 cas réels](entites.png)
+![Résolution d'entités : 4 entreprises réelles](entites.png)
 
-Rattacher à un NEQ les fiches SEAO sans NEQ (`NAME:…` dans `dim_organisation` : 19 906 fiches, 21,5 G$). Modèle dbt entre STAGING et MARTS (table de correspondance nom SEAO → NEQ, `match_method`, `match_score`), lu par `dim_organisation` et `fct_contrat`. Les 3 cas sont réels ; le score 0,97 du cas ③ est une estimation (à calculer).
+Aujourd'hui, `dim_organisation` a une fiche par NEQ, plus une fiche `NAME:<nom>` par fournisseur SEAO publié sans NEQ (19 906 fiches, 8 % des adjudications, 21,5 G$). Une même entreprise peut donc avoir plusieurs fiches (Hydro-Québec : 3). L'étape 3 rattache les fiches `NAME:` à un NEQ : leurs adjudications rejoignent la fiche du NEQ. Modèle dbt entre STAGING et MARTS (table de correspondance nom SEAO → NEQ, `match_method`, `match_score`), lu par `dim_organisation` et `fct_contrat`.
 
-1. **Exact, 1 NEQ** : la clé normalisée égale celle d'un seul NEQ du REQ (3 523 fiches, 6,9 G$).
-2. **Exact, plusieurs NEQ** : départager par nom actuel, statut non radié, code postal (1 663 fiches, 5,2 G$) ; sinon pas de lien.
-3. **Approché** : Jaro-Winkler, entreprises du Québec seulement, un seul candidat au-dessus du seuil (5 394 fiches, 3,1 G$).
+1. **Exact, 1 NEQ** : la clé normalisée égale celle d'un seul NEQ du REQ (3 523 fiches, 6,9 G$). Ex. WSP Canada.
+2. **Exact, plusieurs NEQ** : départager par nom actuel, statut non radié, code postal (1 663 fiches, 5,2 G$) ; sinon pas de lien. Ex. Hydro-Québec.
+3. **Approché** : Jaro-Winkler, entreprises du Québec seulement, un seul candidat et une confirmation (code postal) (5 394 fiches, 3,1 G$). Ex. une faute de frappe sur un autre nom de Stantec.
+4. **Pas de lien** quand rien ne confirme : un score élevé seul ne suffit pas (« Résidence Marie Veilleux » ≈ 0,94 avec « Résidence Marie Michelle »).
 
 Exclus : consortiums, personnes, entreprises hors Québec (absentes du REQ).
 
