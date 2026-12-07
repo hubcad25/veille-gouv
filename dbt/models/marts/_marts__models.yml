@@ -1,0 +1,53 @@
+version: 2
+
+models:
+  - name: fct_contrat
+    description: "1 award of a SEAO case (ocid x award_id): supplier, buyer, object, award and contract amounts, direct award or not. Each award has exactly one supplier and at most one contract."
+    columns:
+      - name: contract_key
+        description: "ocid || '/' || award_id."
+        data_tests: [unique, not_null]
+      - name: organisation_key
+        description: "Supplier: NEQ, else NAME: + normalized name."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_organisation')
+                field: organisation_key
+      - name: supplier_neq
+        data_tests: [valid_neq]
+      - name: buyer_id
+        data_tests: [not_null]
+      - name: is_direct_award
+        description: "procurementMethodDetails = 'Contrat de gré à gré'; null when the case has no tender method."
+      - name: award_amount
+        data_tests: [non_negative]
+      - name: contract_amount
+        data_tests: [non_negative]
+      - name: amount
+        description: "Contract amount, else award amount (CAD)."
+        data_tests: [non_negative]
+      - name: is_amount_outlier
+        description: "Contract and award amounts more than 100 times apart."
+        data_tests: [not_null]
+
+  - name: dim_organisation
+    description: "1 organisation seen in a source (for now: SEAO suppliers), REQ fields when its NEQ is in the latest snapshot."
+    columns:
+      - name: organisation_key
+        description: "NEQ, else NAME: + normalized SEAO name."
+        data_tests: [unique, not_null]
+      - name: neq
+        data_tests: [unique, valid_neq]
+      - name: name
+        description: "REQ display name, else SEAO name."
+        data_tests: [not_null]
+      - name: name_source
+        data_tests:
+          - accepted_values:
+              arguments:
+                values: ['REQ', 'SEAO']
+      - name: is_in_req
+        description: "NEQ found in the latest REQ snapshot (false for name keys and the NEQs missing from the ZIP)."
+        data_tests: [not_null]

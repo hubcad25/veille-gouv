@@ -11,9 +11,9 @@ zones <- tribble(
   "gha",       "GitHub Actions",            "lundi + mardi 9 h",                         3.6,   7.0,   1.7,  10.1,   "#f5f3ff", "#8b5cf6", FALSE,
   "sf",        "Snowflake · VEILLE_GOUV",   NA,                                          7.4,  19.5,  -0.25,  10.5,   NA,        "#0ea5e9", FALSE,
   "raw",       "RAW",                       "tel que reçu · étape 1 (fait)", 7.7, 11.5, 0.4,   7.6,   "#dcfce7", "#16a34a", FALSE,
-  "staging",   "STAGING",                   "nettoyé, typé · dbt (vues)",                12.1,  15.9,  0.4,   7.95,   "#eff6ff", "#3b82f6", FALSE,
+  "staging",   "STAGING",                   "nettoyé, typé · dbt (vues)",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
   "mon",       "Surveillance",              "MARTS · vue SQL (dbt à l'étape 2)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
-  "marts",     "MARTS",                     "prêt à consulter · étape 2+",         16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", TRUE
+  "marts",     "MARTS",                     "prêt à consulter · dbt (tables)",     16.4,  19.2,  1.55,   6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -27,13 +27,14 @@ nodes <- tribble(
   "stage",    9.6,  2.0,  3.4, 1.1,  "SEAO_FILES  (stage)",      "dossier de fichiers\nseao/<date>/*.ndjson.gz", "#fefce8", "#a16207", FALSE,
   "weekly",   9.6,  4.3,  3.4, 1.1,  "SEAO_WEEKLY  (table)",     "1 ligne = 1 release\nJSON brut + file_name",  "white",   "#334155", FALSE,
   "log",      9.6,  6.5,  3.4, 1.1,  "INGESTION_LOG  (table)",   "1 ligne = 1 chargement\nstatut, lignes, empreinte", "white", "#334155", FALSE,
-  "versions", 14.0, 2.0,  3.4, 1.1,  "stg_seao__versions",       "1 ligne = 1 version\n(historique)",           "white",   "#334155", FALSE,
-  "contrats", 14.0, 4.3,  3.4, 1.1,  "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", FALSE,
-  "fourn",    14.0, 5.9,  3.4, 1.0,  "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nnom, NEQ, adresse",  "white",   "#334155", FALSE,
-  "autres",   14.0, 7.3,  3.4, 0.9,  "stg_req__*, stg_clq__*",  "autres sources",                  "white",   "#94a3b8", TRUE,
+  "versions", 14.15, 1.75, 3.3, 1.0, "stg_seao__versions",       "1 ligne = 1 version\n(historique)",           "white",   "#334155", FALSE,
+  "contrats", 14.15, 3.2,  3.3, 1.0, "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", FALSE,
+  "adj",      14.15, 4.75, 3.3, 1.0, "stg_seao__adjudications",  "1 ligne = 1 adjudication\nfournisseur → NEQ", "white",   "#334155", FALSE,
+  "fourn",    14.15, 6.3,  3.3, 1.0, "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nparties + adjugés",  "white",   "#334155", FALSE,
+  "autres",   14.15, 7.4,  3.3, 0.8, "stg_req__entreprises",     "autre source (REQ)",                          "white",   "#94a3b8", FALSE,
   "health",   14.0, 9.4,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
-  "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "qui, quoi, combien,\ngré à gré oui/non",      "white",   "#334155", TRUE,
-  "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, lobby", "white", "#334155", TRUE,
+  "fct",      17.8, 3.2,  2.7, 1.1,  "fct_contrat",              "1 ligne = 1 adjudication\nqui, combien, gré à gré", "white", "#334155", FALSE,
+  "dim",      17.8, 5.6,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
   "app",      21.9, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n(temporaire)",             "white",   "#334155", FALSE,
   "site",     21.4, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
 )
@@ -47,11 +48,14 @@ edges <- list(
   list(from = "stage",    to = "weekly",   path = list(B("stage"), T("weekly")), label = "COPY INTO", lx = 9.6, ly = 3.15),
   list(from = "sync",     to = "log",      path = elbow(R("sync", 0.25), L("log"), 7.2), label = "1 ligne / fichier\n(même transaction)", lx = 7.2, ly = 5.0),
   list(from = "weekly",   to = "versions", path = elbow(R("weekly"), L("versions"), 11.8), label = "copies\nidentiques\nretirées", lx = 11.8, ly = 3.0),
-  list(from = "versions", to = "contrats", path = list(B("versions"), T("contrats")), label = "dernier fichier / ocid", lx = 14.0, ly = 3.15),
-  list(from = "contrats", to = "fourn",    path = list(B("contrats", -1.0), T("fourn", -1.0)), label = "parties « supplier »", lx = 14.4, ly = 5.12),
+  list(from = "versions", to = "contrats", path = list(B("versions"), T("contrats")), label = "dernier fichier / ocid", lx = 14.15, ly = 2.48),
+  list(from = "contrats", to = "adj",      path = list(B("contrats"), T("adj")), label = "awards", lx = 14.15, ly = 3.98),
+  list(from = "contrats", to = "fourn",    path = list(L("contrats", 0.3), c(12.3, 3.5), c(12.3, 6.3), L("fourn"))),
+  list(from = "adj",      to = "fourn",    path = list(B("adj"), T("fourn")), label = "fournisseurs adjugés", lx = 14.15, ly = 5.52),
   list(from = "contrats", to = "fct",      path = elbow(R("contrats"), L("fct"), 16.1)),
-  list(from = "fourn",    to = "dim",      path = elbow(R("fourn"), L("dim", -0.2), 16.1), label = "NEQ", lx = 16.1, ly = 5.75),
-  list(from = "autres",   to = "dim",      path = elbow(R("autres"), L("dim", 0.25), 16.25), label = "NEQ", lx = 16.25, ly = 6.6, col = "#94a3b8"),
+  list(from = "adj",      to = "fct",      path = elbow(R("adj"), L("fct", 0.3), 16.1)),
+  list(from = "fourn",    to = "dim",      path = elbow(R("fourn"), L("dim", -0.3), 16.1), label = "NEQ", lx = 16.1, ly = 5.6),
+  list(from = "autres",   to = "dim",      path = elbow(R("autres"), L("dim", 0.35), 16.3), label = "NEQ", lx = 16.3, ly = 6.9, col = "#94a3b8"),
   list(from = "fct",      to = "site",     path = elbow(R("fct"), L("site", -0.25), 19.85)),
   list(from = "dim",      to = "site",     path = elbow(R("dim"), L("site", 0.25), 19.85)),
   list(from = "log",      to = "health",   path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),

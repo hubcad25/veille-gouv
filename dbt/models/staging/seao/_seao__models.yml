@@ -39,11 +39,37 @@ models:
       - name: supplier_count
         data_tests: [not_null, non_negative]
 
+  - name: stg_seao__adjudications
+    description: "1 award of a SEAO case (current state): its supplier, resolved to a NEQ or a name key, and its contract (awardID)."
+    data_tests:
+      - unique_combination:
+          arguments:
+            columns: [ocid, award_id]
+    columns:
+      - name: ocid
+        data_tests: [not_null]
+      - name: award_id
+        data_tests: [not_null]
+      - name: supplier_key
+        description: "Same key as stg_seao__fournisseurs (macro seao_supplier_key)."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('stg_seao__fournisseurs')
+                field: supplier_key
+      - name: supplier_neq
+        data_tests: [valid_neq]
+      - name: award_amount
+        data_tests: [non_negative]
+      - name: contract_amount
+        data_tests: [non_negative]
+
   - name: stg_seao__fournisseurs
-    description: "1 supplier (party with role supplier in the current state of the cases): name, NEQ, address of its most recent case."
+    description: "1 supplier (party with role supplier, or awarded supplier, in the current state of the cases): name, NEQ, address of its most recent case."
     columns:
       - name: supplier_key
-        description: "NEQ when valid (10 digits), else NAME: + normalized name."
+        description: "NEQ when valid (10 digits), else NAME: + normalized name (macro seao_supplier_key)."
         data_tests: [unique, not_null]
       - name: neq
         description: "Valid 10-digit NEQ, else null (individuals, foreign suppliers, placeholders); raw value in neq_raw."

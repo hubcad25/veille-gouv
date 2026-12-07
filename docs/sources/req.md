@@ -66,6 +66,11 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - `INTVAL_EMPLO_QUE` a deux codes « Non déclaré » (`N` et `P`).
 - Tous les codes (`ACT_ECON`, `REGIM_JURI`, etc.) trouvent leur libellé dans `DomaineValeur.csv` ; toutes les dates se lisent en `DATE`.
 
+## 2 ter bis. Constaté aux marts (2026-12-07, `dim_organisation`)
+
+- `dim_organisation` ne part pas du REQ : une ligne par organisation vue dans une source (fournisseurs SEAO ; lobby à l'étape 4), complétée par le REQ (`req_*`). 63 791 organisations : 43 921 avec NEQ, dont 43 706 au REQ et 36 220 immatriculées.
+- Les 215 NEQ absents du dernier ZIP restent, avec les champs `req_*` nuls. Quand l'API alimentera `stg_req__entreprises`, ils se rempliront sans changer le modèle.
+
 ## 2 quater. Réponse du Registraire et plan ZIP + API (2026-12-07)
 
 - Demande du 2026-12-04 (`groupe.pilotage@req.gouv.qc.ca`) : déposer le ZIP sur Données Québec, ou une adresse accessible par script.

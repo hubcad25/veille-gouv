@@ -15,7 +15,7 @@ zones <- tribble(
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5, -2.9,   8.0,   "#dcfce7", "#16a34a", FALSE,
   "staging", "STAGING",                    "nettoyé, typé · dbt (vues)",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
-  "marts",   "MARTS",                      "prêt à consulter · étape 2+",           16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", TRUE
+  "marts",   "MARTS",                      "prêt à consulter · dbt (tables)",       16.4,  19.2,  1.55,  6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -38,9 +38,9 @@ nodes <- tribble(
   "ent",     14.0, 2.0,  3.4, 1.1,  "stg_req__entreprises",     "1 ligne = 1 NEQ\nsnapshot le plus récent",       "white",   "#334155", FALSE,
   "noms",    14.0, 3.9,  3.4, 1.1,  "stg_req__noms",            "noms et autres noms\n(relier SEAO, lobby)",     "white",   "#334155", FALSE,
   "etab",    14.0, 5.5,  3.4, 1.0,  "stg_req__etablissements",  "adresses, activité",                            "white",   "#334155", TRUE,
-  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__*, stg_clq__*", "autres sources",                                "white",   muted,     TRUE,
+  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__fournisseurs",  "autre source (SEAO)",                           "white",   muted,     FALSE,
   "health",  14.0, 9.3,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "REQ : % NEQ SEAO inconnus\n(> 2 %) ou âge > 90 j", "white",   "#334155", FALSE,
-  "dim",     17.8, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO, REQ, lobby", "white",   "#334155", TRUE,
+  "dim",     17.8, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
   "app",     21.9, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n+ carte REQ",                    "white",   "#334155", FALSE
 )
 
@@ -63,7 +63,7 @@ edges <- list(
   list(from = "tables",  to = "noms",    path = elbow(R("tables", 0), L("noms"), 11.8)),
   list(from = "tables",  to = "etab",    path = elbow(R("tables", 0.4), L("etab"), 11.8)),
   list(from = "ent",     to = "dim",     path = elbow(R("ent"), L("dim", -0.3), 16.1), label = "NEQ", lx = 16.1, ly = 3.0),
-  list(from = "noms",    to = "dim",     path = elbow(R("noms"), L("dim", 0.0), 16.25)),
+  list(from = "noms",    to = "ent",     path = list(T("noms"), B("ent")), label = "meilleur nom", lx = 14.0, ly = 2.95),
   list(from = "autres",  to = "dim",     path = elbow(R("autres"), L("dim", 0.3), 16.1), label = "NEQ", lx = 16.1, ly = 6.2, col = muted),
   list(from = "monitor", to = "issue",   path = list(L("monitor"), R("issue")), label = "si dépassé", lx = 3.4, ly = 9.75, col = "#dc2626"),
   list(from = "health",  to = "monitor", path = list(L("health", 0.15), R("monitor", 0)), label = "seuils REQ", lx = 9.0, ly = 9.45),
