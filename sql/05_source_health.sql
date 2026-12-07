@@ -6,13 +6,15 @@
 -- CLQ (Carrefour Lobby): daily snapshot clq/<date>/ (several files). Its cadence row is commented
 -- out until the API is authorized (otherwise CLQ shows LATE forever); simulated loads use
 -- source = CLQ_SIM, deliberately absent from the cadence list. Activation: docs/sources/lobby.md.
+-- DBT (2.7): one row per full dbt build, written by dbt's on-run-end hook (sql/09_dbt_health.sql);
+-- runs after each SEAO sync, so same cadence. ERROR when the last build had a failing model or test.
 -- Stays a SQL view, outside dbt: a broken dbt must not hide ingestion delays (plan, decision 6).
 USE ROLE ACCOUNTADMIN;
 USE WAREHOUSE VEILLE_GOUV_WH;
 
 CREATE OR REPLACE VIEW VEILLE_GOUV.MARTS.SOURCE_HEALTH AS
 WITH cadence (source, expected_days, alert_after_days) AS (
-  SELECT * FROM VALUES ('SEAO', 7, 10), ('REQ', 30, 90)
+  SELECT * FROM VALUES ('SEAO', 7, 10), ('REQ', 30, 90), ('DBT', 7, 10)
   -- , ('CLQ', 1, 3)  -- activate once the Carrefour Lobby API is authorized
 ),
 loads AS (

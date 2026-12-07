@@ -26,7 +26,7 @@ nodes <- tribble(
   "issue",    1.7,  9.1,  2.6, 1.1,  "Issue « pipeline »",       "si un contrôle\nou dbt build échoue",   "#fee2e2", "#dc2626", FALSE,
   "stage",    9.6,  2.0,  3.4, 1.1,  "SEAO_FILES  (stage)",      "dossier de fichiers\nseao/<date>/*.ndjson.gz", "#fefce8", "#a16207", FALSE,
   "weekly",   9.6,  4.3,  3.4, 1.1,  "SEAO_WEEKLY  (table)",     "1 ligne = 1 release\nJSON brut + file_name",  "white",   "#334155", FALSE,
-  "log",      9.6,  6.5,  3.4, 1.1,  "INGESTION_LOG  (table)",   "1 ligne = 1 chargement\nstatut, lignes, empreinte", "white", "#334155", FALSE,
+  "log",      9.6,  6.5,  3.4, 1.1,  "INGESTION_LOG  (table)",   "1 ligne = 1 chargement\nou 1 dbt build", "white", "#334155", FALSE,
   "versions", 14.15, 1.75, 3.3, 1.0, "stg_seao__versions",       "1 ligne = 1 version\n(historique)",           "white",   "#334155", FALSE,
   "contrats", 14.15, 3.2,  3.3, 1.0, "stg_seao__contrats",       "1 ligne = 1 dossier\n(état actuel)",          "white",   "#334155", FALSE,
   "adj",      14.15, 4.75, 3.3, 1.0, "stg_seao__adjudications",  "1 ligne = 1 adjudication\nfournisseur → NEQ", "white",   "#334155", FALSE,

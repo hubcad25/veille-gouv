@@ -7,6 +7,7 @@ Transformations `RAW` → `STAGING` (vues) → `MARTS` (tables), dbt Core.
 - **Tests** : génériques maison dans `tests/generic` (`valid_neq`, `non_negative`, `unique_combination`, pas de dbt_utils), test singulier sur les montants par ligne. NEQ fournisseur inconnu du REQ = `warn`.
 - **Marts** : `fct_contrat` (1 adjudication SEAO) et `dim_organisation` (1 organisation, clé NEQ sinon nom), en tables dans `MARTS`. Clé fournisseur commune : macro `seao_supplier_key`.
 - **Automatique** : `.github/workflows/dbt_build.yml` lance `dbt build` après chaque `SEAO sync` réussi (`workflow_run`) et à la fin de `/req-update` (`gh workflow run dbt_build.yml`). Clé : secret `SNOWFLAKE_TRANSFORMER_PRIVATE_KEY` (environnement `snowflake`). Échec → issue « Pipeline en échec : dbt build » (label `pipeline`). Option `simulate_failure` : fait échouer `assert_no_simulated_failure` pour tester l'alerte.
+- **Santé** : chaque `dbt build` complet (sans `--select`) écrit 1 ligne dans `RAW.INGESTION_LOG` (`source = DBT`, hook `on-run-end`, macro `log_dbt_run`) ; ligne `DBT` de `MARTS.SOURCE_HEALTH` (cadence 7 j, `ERROR` si un modèle ou un test échoue, un `warn` reste OK).
 - **Sources** : `models/sources.yml` (SEAO, REQ). Lobby ajouté à l'étape 4.
 
 ```bash

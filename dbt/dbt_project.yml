@@ -17,3 +17,7 @@ models:
     marts:
       +schema: MARTS
       +materialized: table
+
+# 2.7 dbt health: one RAW.INGESTION_LOG row per full build (source = DBT, read by SOURCE_HEALTH)
+on-run-end:
+  - "{{ log_dbt_run(results) }}"

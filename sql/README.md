@@ -18,3 +18,4 @@ Infrastructure Snowflake, rejouable de zéro.
 | `06_req.sql` | REQ : format CSV, stage `REQ_FILES`, 6 tables `REQ_*` |
 | `07_clq.sql` | Carrefour Lobby : format JSON, stage `CLQ_FILES`, tables `CLQ_MANDATES`, `CLQ_INSTITUTIONS` (simulation : `source = CLQ_SIM`) |
 | `08_transformer_role.sql` | rôle `VEILLE_GOUV_TRANSFORMER` et compte de service de dbt (lit `RAW`, construit `STAGING` et `MARTS`) |
+| `09_dbt_health.sql` | santé dbt : `INSERT` sur `RAW.INGESTION_LOG` pour le rôle `VEILLE_GOUV_TRANSFORMER` (1 ligne par `dbt build`, `source = DBT`) |
