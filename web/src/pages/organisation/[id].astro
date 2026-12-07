@@ -3,11 +3,11 @@
 // 3 big figures, identity, contracts, lobbying; top buyers folded.
 import Base from "../../layouts/Base.astro";
 import Info from "../../components/Info.astro";
-import { organisations, contractsOf, mandatesOf, lobbyingBefore, buyerHref, freshness, type Organisation } from "../../lib/data";
+import { organisations, organisationSlug, contractsOf, mandatesOf, lobbyingBefore, buyerHref, freshness, type Organisation } from "../../lib/data";
 import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong, isoDate } from "../../lib/format";
 
 export function getStaticPaths() {
-  return organisations.map((org) => ({ params: { neq: org.neq }, props: { org } }));
+  return organisations.map((org) => ({ params: { id: organisationSlug(org.organisation_key) }, props: { org } }));
 }
 
 const { org } = Astro.props as { org: Organisation };
@@ -23,18 +23,30 @@ const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
 const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org.req_snapshot_date)}`;
 ---
 
-<Base title={`${org.name} : contrats publics et lobbying`} description={`Contrats publics, lobbying et fiche du Registre des entreprises de ${org.name} (NEQ ${org.neq}).`}>
+<Base title={`${org.name} : contrats publics et lobbying`} description={`Contrats publics, lobbying et fiche du Registre des entreprises de ${org.name}${org.neq ? ` (NEQ ${org.neq})` : ""}.`}>
   <header class="org-head">
     <p class="small muted"><a href="/">Recherche</a> / Organisation</p>
     <h1>{org.name}</h1>
     <p class="muted">
-      NEQ {org.neq}<Info tip="Numéro d'entreprise du Québec : identifiant unique attribué par le Registre des entreprises. Il sert à relier les sources entre elles." />
+      {org.neq ? (
+        <>NEQ {org.neq}<Info tip="Numéro d'entreprise du Québec : identifiant unique attribué par le Registre des entreprises. Il sert à relier les sources entre elles." /></>
+      ) : (
+        <span class="badge probable">Sans NEQ</span>
+      )}
       {org.seao_locality && <> · {org.seao_locality}</>}
       {org.req_status && (
         <> · <span class={`badge ${org.req_is_active ? "" : "inactive"}`}>{org.req_status}</span></>
       )}
     </p>
   </header>
+
+  {!org.neq && (
+    <p class="no-neq small">
+      Aucun NEQ pour cette organisation au SEAO (particulier, entreprise étrangère ou numéro non déclaré). Elle est
+      identifiée par son nom tel qu'écrit au SEAO : ses contrats publiés sous une autre graphie n'apparaissent pas
+      ici, et le Registre des entreprises ne peut pas être consulté.
+    </p>
+  )}
 
   <!-- B. 3 big figures -->
   <section class="figures" aria-label="En bref">
@@ -58,7 +70,9 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
 
   <!-- A. Identity -->
   <h2>Identité</h2>
-  {org.is_in_req ? (
+  {!org.neq ? (
+    <p class="muted">Sans NEQ : fiche du Registre des entreprises non disponible.{org.seao_locality && ` Adresse au SEAO : ${org.seao_locality}.`}</p>
+  ) : org.is_in_req ? (
     <dl class="identity">
       <dt>Nom légal</dt><dd>{org.req_legal_name ?? "—"}</dd>
       {otherCurrentNames.length > 0 && (<><dt>Autres noms</dt><dd>{otherCurrentNames.map((n) => n.name).join(" · ")}</dd></>)}
@@ -81,13 +95,13 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
   ) : (
     <p class="muted">Ce NEQ est absent du dernier fichier du Registre des entreprises : fiche d'identité non disponible.</p>
   )}
-  <p class="source">Source : {reqSource}.</p>
+  {org.neq && <p class="source">Source : {reqSource}.</p>}
 
   <!-- C. Contracts -->
   <h2 id="contrats">Contrats</h2>
   <div class="toolbar">
     <p class="small muted">
-      {isTruncated ? `${formatInt(contracts.length)} contrats les plus récents sur ${formatInt(org.contract_count)}.` : `${formatInt(contracts.length)} contrats.`}{" "}
+      {isTruncated ? `${formatInt(contracts.length)} contrats les plus récents sur ${formatInt(org.contract_count)}.` : `${formatInt(contracts.length)} contrat${contracts.length > 1 ? "s" : ""}.`}{" "}
       Cliquez un en-tête pour trier.
     </p>
     <button type="button" id="export">Exporter (CSV)</button>
@@ -251,6 +265,7 @@ const reqSource = `Registre des entreprises, instantané du ${formatDateLong(org
 
 <style>
   .org-head { margin-top: 32px; }
+  .no-neq { padding: 10px 14px; border-left: 3px solid var(--probable); background: var(--probable-bg); border-radius: var(--radius); }
   .org-head h1 { margin-top: 4px; }
   .identity { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 8px; }
   .identity dt { color: var(--text-muted); }

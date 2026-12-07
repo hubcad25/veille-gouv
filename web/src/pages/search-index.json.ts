@@ -1,16 +1,16 @@
 // Small index for the client-side search: organisations (name, other names, NEQ) and public buyers.
-import { organisations, buyers, buyerSlug } from "../lib/data";
+import { organisations, organisationSlug, buyers, buyerSlug } from "../lib/data";
 
 export function GET() {
   const orgs = organisations.map((o) => ({
     kind: "org",
-    href: `/organisation/${o.neq}`,
+    href: `/organisation/${organisationSlug(o.organisation_key)}`,
     name: o.name,
     other: [...new Set([o.seao_name, o.req_legal_name, ...o.other_names.map((n) => n.name)])].filter(
       (n): n is string => !!n && n !== o.name,
     ),
-    meta: [o.seao_locality, `NEQ ${o.neq}`].filter(Boolean).join(" · "),
-    keys: o.neq,
+    meta: [o.seao_locality, o.neq ? `NEQ ${o.neq}` : "sans NEQ"].filter(Boolean).join(" · "),
+    keys: o.neq ?? "",
     n: o.contract_count,
     total: o.total_amount,
   }));

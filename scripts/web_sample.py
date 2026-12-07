@@ -16,6 +16,7 @@ contract" display can be exercised. Every mandate has is_simulated = true.
 import json
 import os
 import random
+import zlib
 from datetime import date, timedelta
 from decimal import Decimal
 from pathlib import Path
@@ -35,13 +36,12 @@ with stats as (
     group by 1
 ),
 candidates as (
-    select o.organisation_key, s.n, s.total, o.name, o.req_legal_name
+    select o.organisation_key, s.n, s.total, o.name, o.req_legal_name, o.neq is not null as has_neq
     from MARTS.DIM_ORGANISATION o
     join stats s using (organisation_key)
-    where o.neq is not null
 ),
 picked as (
-    (select organisation_key from candidates order by total desc limit 150)
+    (select organisation_key from candidates where has_neq order by total desc limit 150)
     union
     (select organisation_key from candidates where name ilike any ('%microsoft%', '%cgi %', '%cgi inc%',
         '%ibm%', '%deloitte%', '%hydro%', '%pomerleau%', '%wsp%', '%sncl%', '%atkins%', '%kpmg%')
@@ -50,7 +50,10 @@ picked as (
     (select organisation_key from candidates where regexp_like(name, '^[0-9]{4}-[0-9]{4} Qu.bec.*', 'i')
      order by n desc limit 60)
     union
-    (select organisation_key from candidates where n >= 5 order by hash(organisation_key) limit 100)
+    (select organisation_key from candidates where has_neq and n >= 5 order by hash(organisation_key) limit 100)
+    union
+    -- no NEQ (individuals, foreign suppliers, missing NEQ): keyed by name until step 3
+    (select organisation_key from candidates where not has_neq order by total desc limit 60)
 )
 select organisation_key from picked
 """
@@ -204,7 +207,7 @@ def simulate_mandates(orgs, contracts_by_org, rng):
             firm = rng.choice(FIRMS)
             cat = CATEGORIES.get(target["main_procurement_category"], "services")
             mandates.append({
-                "mandate_id": f"SIM-{org['neq']}-{i + 1}",
+                "mandate_id": f"SIM-{org['neq'] or zlib.crc32(org['organisation_key'].encode())}-{i + 1}",
                 "organisation_key": org["organisation_key"],
                 "client_name": f"Groupe {max(org['name'].split()[:3], key=len).strip('.,').title()}" if by_name else org["name"],
                 "client_neq": None if by_name else org["neq"],

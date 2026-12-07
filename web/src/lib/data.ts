@@ -22,7 +22,7 @@ export interface OtherName {
 
 export interface Organisation {
   organisation_key: string;
-  neq: string;
+  neq: string | null;
   name: string;
   name_source: "REQ" | "SEAO";
   is_in_req: boolean;
@@ -183,31 +183,49 @@ function slugify(name: string): string {
     .slice(0, 80);
 }
 
-const slugByBuyer = new Map<string, string>();
-for (const b of buyers) {
-  const base = slugify(b.buyer_name);
-  let slug = base;
-  for (let i = 2; [...slugByBuyer.values()].includes(slug); i++) slug = `${base}-${i}`;
-  slugByBuyer.set(b.buyer_name, slug);
+// key -> unique slug; a key whose slug is taken gets "-2", "-3"...
+function uniqueSlugs(keys: string[], toSlug: (key: string) => string): Map<string, string> {
+  const out = new Map<string, string>();
+  const used = new Set<string>();
+  for (const key of keys) {
+    const base = toSlug(key);
+    let slug = base;
+    for (let i = 2; used.has(slug); i++) slug = `${base}-${i}`;
+    used.add(slug);
+    out.set(key, slug);
+  }
+  return out;
 }
+
+const slugByBuyer = uniqueSlugs(buyers.map((b) => b.buyer_name), slugify);
 
 export function buyerSlug(name: string): string {
   return slugByBuyer.get(name) ?? slugify(name);
 }
 
-const orgKeys = new Set(organisations.map((o) => o.organisation_key));
+// Organisation URL: the NEQ, else "nom-" + the name (NAME: keys, no NEQ until step 3 resolves them).
+// Names that differ only by punctuation ("Microsoft Corporation" / "Microsoft Corporation,") get a numbered slug.
+// Largest organisations first, so they keep the plain slug.
+const orgSlugs = uniqueSlugs(
+  [...organisations].sort((a, b) => b.contract_count - a.contract_count).map((o) => o.organisation_key),
+  (key) => (/^\d{10}$/.test(key) ? key : `nom-${slugify(key.replace(/^NAME:/, ""))}`),
+);
+
+export function organisationSlug(key: string): string {
+  return orgSlugs.get(key)!;
+}
 
 // Link targets, only for pages that exist in the sample.
 export function buyerHref(name: string): string | null {
   return slugByBuyer.has(name) ? `/organisme/${slugByBuyer.get(name)}` : null;
 }
 
-// Plain key -> href maps, for client-side scripts.
-export const organisationKeys = [...orgKeys];
+// Plain key -> slug maps, for client-side scripts.
+export const organisationSlugs = Object.fromEntries(orgSlugs);
 export const buyerSlugs = Object.fromEntries(slugByBuyer);
 
 export function organisationHref(key: string | null | undefined): string | null {
-  return key && orgKeys.has(key) ? `/organisation/${key}` : null;
+  return key && orgSlugs.has(key) ? `/organisation/${orgSlugs.get(key)}` : null;
 }
 
 export function contractsOfBuyer(name: string): BuyerContract[] {

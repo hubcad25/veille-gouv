@@ -1,0 +1,68 @@
+---
+// Shared filter bar for /contrats and /classements, in one row above the table. Also exposes the
+// organisation and buyer slugs to client scripts (window.__links, read by lib/contracts-client.ts).
+import Info from "./Info.astro";
+import { buyers, organisationSlugs, buyerSlugs } from "../lib/data";
+
+const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
+const buyerNames = buyers.map((b) => b.buyer_name).sort((a, b) => a.localeCompare(b, "fr"));
+---
+
+<form id="filters" class="filters" onsubmit="return false">
+  <label class="grow">
+    <span>Recherche</span>
+    <input type="search" name="q" placeholder="Objet, fournisseur ou organisme public" />
+  </label>
+  <label class="buyer">
+    <span>Organisme public</span>
+    <select name="buyer">
+      <option value="">Tous</option>
+      {buyerNames.map((n) => <option value={n}>{n}</option>)}
+    </select>
+  </label>
+  <label>
+    <span>De</span>
+    <select name="from">{years.map((y) => <option value={y}>{y}</option>)}</select>
+  </label>
+  <label>
+    <span>À</span>
+    <select name="to">{years.map((y) => <option value={y} selected={y === years[years.length - 1]}>{y}</option>)}</select>
+  </label>
+  <label class="amount">
+    <span>Montant min.<Info tip="En dollars. Accepte « 250000 », « 250k », « 1,5M »." /></span>
+    <input type="text" name="min" inputmode="decimal" placeholder="0 $" />
+  </label>
+  <label class="amount">
+    <span>Montant max.</span>
+    <input type="text" name="max" inputmode="decimal" placeholder="aucun" />
+  </label>
+  <label>
+    <span>Gré à gré<Info tip="Contrat accordé sans appel d'offres." /></span>
+    <select name="direct">
+      <option value="">Tous</option>
+      <option value="1">Oui</option>
+      <option value="0">Non</option>
+    </select>
+  </label>
+</form>
+
+<script is:inline define:vars={{ organisationSlugs, buyerSlugs }}>
+  window.__links = { orgs: organisationSlugs, buyers: buyerSlugs };
+</script>
+
+<style>
+  .filters { display: flex; flex-wrap: wrap; gap: 12px; align-items: flex-end; margin: 20px 0 12px; }
+  .filters label { display: flex; flex-direction: column; gap: 4px; font-size: 0.85rem; color: var(--text-muted); }
+  .grow { flex: 1 1 240px; }
+  .buyer select { max-width: 260px; }
+  .amount input { width: 110px; }
+  .filters input, .filters select {
+    font: inherit;
+    font-size: 0.95rem;
+    padding: 7px 10px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius);
+    background: var(--bg);
+    color: var(--text);
+  }
+</style>
