@@ -65,6 +65,18 @@ RAW écrit et testable en simulation ; l'accès à l'API reste prévu (condition
 | `INGESTION_LOG` | RAW | 1 ligne par fichier, `source = CLQ` (ou `CLQ_SIM` en simulation), même transaction que les `COPY` | chaque exécution de `clq_sync.py` | `clq_sync.py` |
 | `SOURCE_HEALTH` (ligne CLQ) | MARTS | cadence 1 jour, alerte après 3 ; ligne **commentée** jusqu'à l'activation ; `CLQ_SIM` n'y figure jamais | `INGESTION_LOG` | vue SQL `sql/05_source_health.sql` |
 
+## Résolution d'entités (prévu)
+
+![Résolution d'entités : 3 cas réels](entites.png)
+
+Rattacher à un NEQ les fiches SEAO sans NEQ (`NAME:…` dans `dim_organisation` : 19 906 fiches, 21,5 G$). Modèle dbt entre STAGING et MARTS (table de correspondance nom SEAO → NEQ, `match_method`, `match_score`), lu par `dim_organisation` et `fct_contrat`. Les 3 cas sont réels ; le score 0,97 du cas ③ est une estimation (à calculer).
+
+1. **Exact, 1 NEQ** : la clé normalisée égale celle d'un seul NEQ du REQ (3 523 fiches, 6,9 G$).
+2. **Exact, plusieurs NEQ** : départager par nom actuel, statut non radié, code postal (1 663 fiches, 5,2 G$) ; sinon pas de lien.
+3. **Approché** : Jaro-Winkler, entreprises du Québec seulement, un seul candidat au-dessus du seuil (5 394 fiches, 3,1 G$).
+
+Exclus : consortiums, personnes, entreprises hors Québec (absentes du REQ).
+
 ## Vocabulaire
 
 - **Stage** (Snowflake) : un dossier de fichiers, comme un disque ; on y dépose les JSON avant de les lire. D'où le nom `SEAO_FILES`.
