@@ -5,8 +5,9 @@
 -- Cases without any award (open or cancelled tenders, 1 469 orphan contracts) are not here.
 -- is_direct_award comes from procurementMethodDetails, not procurementMethod: the code sometimes contradicts the
 -- label (selective / open with "Contrat de gré à gré", docs/sources/seao.md). Null when the case has no tender method.
--- Buyers stay as attributes (buyer_id, buyer_name): their SEAO ids are per buying unit and not stable (3 625 ids
--- for 2 222 names), so they are not organisations of dim_organisation yet.
+-- buyer_organisation_key is the resolved buyer (int_organisation__buyer_matches, 3.3): its SEAO ids are per buying
+-- unit and not stable (3 304 ids for 2 094 names), so the name is resolved (parent mapping by seed, REQ name rules)
+-- in the same key space as suppliers. buyer_id and buyer_name stay as published (the buying unit).
 -- organisation_key is the resolved supplier (int_organisation__name_matches): an award published without NEQ
 -- joins the NEQ organisation when its name matches exactly (match_method = 'name_exact'), through a tie-break
 -- between several NEQs (name_tiebreak_status, name_tiebreak_postal) or an other name confirmed by postal code
@@ -25,6 +26,11 @@ cases as (
 matches as (
     select *
     from {{ ref('int_organisation__name_matches') }}
+),
+
+buyer_matches as (
+    select *
+    from {{ ref('int_organisation__buyer_matches') }}
 )
 
 select
@@ -39,6 +45,8 @@ select
     a.supplier_key as seao_supplier_key,
     a.supplier_neq,
     a.supplier_name,
+    bm.organisation_key as buyer_organisation_key,
+    bm.match_method as buyer_match_method,
     c.buyer_id,
     c.buyer_name,
     c.buyer_is_municipal,
@@ -87,3 +95,4 @@ select
 from adjudications as a
 inner join cases as c on c.ocid = a.ocid
 inner join matches as m on m.supplier_key = a.supplier_key
+inner join buyer_matches as bm on bm.buyer_name = c.buyer_name

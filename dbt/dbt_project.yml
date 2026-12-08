@@ -4,6 +4,7 @@ profile: veille_gouv
 
 model-paths: ["models"]
 macro-paths: ["macros"]
+seed-paths: ["seeds"]
 test-paths: ["tests"]
 
 clean-targets: ["target", "dbt_packages"]
@@ -21,6 +22,14 @@ models:
     marts:
       +schema: MARTS
       +materialized: table
+
+# 3.3 manual mappings (seeds): tables in STAGING, loaded by dbt build / dbt seed
+seeds:
+  veille_gouv:
+    +schema: STAGING
+    seao_buyer_parents:
+      +column_types:
+        parent_neq: varchar(10)
 
 # 2.7 dbt health: one RAW.INGESTION_LOG row per full build (source = DBT, read by SOURCE_HEALTH)
 on-run-end:

@@ -135,7 +135,7 @@ Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 17
 - **Contrats orphelins** : 1 469 contrats (1,07 G$ sur 298,6 G$, 0,4 %) pointent vers une adjudication absente de l'état actuel (vieux dossiers, souvent sans adjudication du tout). Pas de fournisseur attribuable : hors de `fct_contrat`.
 - **Gré à gré** : `is_direct_award` = détail `Contrat de gré à gré`. Tous les dossiers adjugés ont un détail (aucun nul). 221 645 adjudications sur 458 480 (48 %), 75,1 G$ sur 351,2 G$. Les autres détails (appel d'offres public ou sur invitation, achat regroupé, « Contrat relatif aux infrastructures de transport », « Appel d'offres public non publié au SEAO ») comptent comme non. Le code `procurementMethod` n'est pas utilisé (`selective` ou `open` avec « gré à gré » : 2 523 dossiers).
 - **Montants** : `amount` = montant du contrat, sinon de l'adjudication (66 205 adjudications sans contrat, 5 334 sans aucun montant). 1 368 lignes ont un contrat et une adjudication à plus de 100 fois d'écart : gardées, marquées `is_amount_outlier`.
-- **Acheteurs hors de `dim_organisation`** : 3 625 `buyer_id` (`OP-…`) pour 2 222 noms ; l'id désigne une unité d'achat (direction, centre d'acquisitions) et les noms changent (fusions Santé Québec). Gardés comme attributs de `fct_contrat` ; une dimension des organismes publics (à relier aux institutions du lobbyisme) reste à faire.
+- **Acheteurs hors de `dim_organisation`** : 3 625 `buyer_id` (`OP-…`) pour 2 222 noms ; l'id désigne une unité d'achat (direction, centre d'acquisitions) et les noms changent (fusions Santé Québec). Gardés comme attributs de `fct_contrat` ; une dimension des organismes publics (à relier aux institutions du lobbyisme) reste à faire. Fait en 3.3 : voir 2.1 sexies.
 - **NEQ inconnus du REQ** : 215 NEQ fournisseurs (206 + 9 venus des ids `FO-`) ne sont pas dans le dernier ZIP. Ils restent dans `dim_organisation` (`is_in_req = false`, champs `req_*` nuls, nom pris au SEAO).
 
 ### 2.1 quater Constaté à la résolution d'entités (2026-12-07, `int_organisation__name_matches`, passe facile)
@@ -152,6 +152,16 @@ Sur 981 810 releases (295 fichiers hebdo, avril 2021 → novembre 2026) : 955 17
 - **Noms de marque ou de division** publiés au lieu du nom de l'entreprise (« Johnson & Johnson Medtech », « Restauration PremiereAction » = FirstOnSite, « Figurr Collectif d'Architectes » = Rubin & Rotman) : retrouvés quand le REQ les a comme autre nom et que le code postal concorde.
 - **Consortiums** : jamais rattachés à une firme membre ; un consortium publié avec le nom légal de sa propre SEP est rattaché à celle-ci (« Consortium Genivar / Teknika HBA »).
 
+
+### 2.1 sexies Constaté aux acheteurs (3.3, 2026-12-08, `int_organisation__buyer_matches`)
+
+- **Ids instables** : 3 304 `buyer_id` (`OP-…`) pour 2 094 noms dans `fct_contrat` ; un même nom peut avoir 2 à 7 ids (Centre d'acquisitions gouvernementales : 4), et une organisation jusqu'à 99 ids (Ville de Montréal). L'id n'est pas utilisé comme clé.
+- **Le nom désigne souvent l'unité d'achat** : « Ministère des Transports et de la Mobilité durable (Direction de l'administration des appels d'offres publics) », « Ville de Montréal - Arrondissement de Ville-Marie », « SQI-Direction immobilière Outaouais » (56 noms de la SQI, 66 de la Ville de Montréal). Ramenés à l'organisme parent par le seed `seao_buyer_parents`.
+- **Graphies** : point final (« Hydro-Québec. », « Ville de Gatineau. »), espaces doubles, casse (« Mobilité » / « mobilité »), tiret long ; `normalize_name` seul regroupe 2 094 noms en 1 992.
+- **Anciens noms** : « Ministère des Transports (…) », « MTQ - … », « CGER (Ministère des transports) » pour le MTMD ; « Ministère de la Sécurité publique » pour l'actuel Ministère de la Sécurité intérieure (même NEQ 8823588635 au REQ, le nom est aussi un ancien nom de Sécurité publique Canada).
+- **Sigles ajoutés** : « Réseau de transport métropolitain (EXO) », « … (ARTM) », « … (SEPAQ) », « CIUSSS MCQ » : le nom normalisé ne correspond plus au REQ.
+- **Organismes publics au REQ** : presque tous ont un NEQ (souvent 88…), « non immatriculé » ; les villes ont souvent 2 NEQ (ancien et actuel après les fusions de 2002), un seul porte le nom légal actuel. Les CISSS / CIUSSS sont devenus des autres noms de Santé Québec (8879690699) : non fusionnés.
+- **Résultat** : 1 844 organisations acheteuses, dont 1 148 avec NEQ (292,8 G$ sur 352,7) ; 284 sont aussi fournisseurs (Hydro-Québec, CAG, SQI, MTMD, Ville de Montréal).
 
 ### 2.2 Format XML (historique, 2009 → mai 2024, apparemment discontinué)
 

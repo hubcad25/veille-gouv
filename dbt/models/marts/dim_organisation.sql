@@ -1,5 +1,6 @@
--- 1 row = 1 organisation seen in a source: for now every SEAO supplier (party "supplier" or awarded),
--- enriched with the REQ when its NEQ is known. The REQ alone does not create rows (2+ M companies, mostly
+-- 1 row = 1 organisation seen in a source: every SEAO supplier (party "supplier" or awarded) and every SEAO buyer
+-- with at least one award (3.3), enriched with the REQ when its NEQ is known. One row per entity with role flags
+-- (is_seao_supplier, is_seao_buyer): Hydro-Québec buys and supplies, one row (8811141181). The REQ alone does not create rows (2+ M companies, mostly
 -- never seen in SEAO or lobbying); lobby organisations join the spine at step 4.
 -- organisation_key comes from int_organisation__name_matches (step 3): the NEQ when SEAO gives it or when the
 -- normalized name leads to one REQ NEQ (exact legal name, tie-break by status or postal code, other name confirmed
@@ -8,7 +9,9 @@
 -- counts are summed (seao_ocid_count can count a case twice when two merged spellings appear in it).
 -- NEQs missing from the latest REQ ZIP (is_in_req = false) are kept with null req_* fields; once the REQ API
 -- feeds stg_req__entreprises, they fill in here with no change to this model.
--- Public buyers are not included yet (unstable SEAO ids, see fct_contrat).
+-- Buyers: organisation_key from int_organisation__buyer_matches (parent mapping by seed, then REQ name rules), the
+-- same key space as suppliers. Buying units (directions, arrondissements) are mapped to their parent: no row of
+-- their own, their name stays in fct_contrat.buyer_name. seao_buyer_* fields are computed from fct_contrat.
 
 with suppliers as (
     select
@@ -42,12 +45,42 @@ main as (
     ) = 1
 ),
 
+-- SEAO buyers (awards only): counts over all buying units and spellings mapped to the organisation
+buyers as (
+    select
+        buyer_organisation_key as organisation_key,
+        count(distinct buyer_name) as name_count,
+        count(distinct buyer_id) as id_count,
+        count(*) as award_count,
+        -- amount without the outliers (contract and award 100 times apart)
+        sum(iff(is_amount_outlier, null, amount)) as amount,
+        min(coalesce(award_date_utc, release_date_utc))::date as first_award_date,
+        max(coalesce(award_date_utc, release_date_utc))::date as last_award_date
+    from {{ ref('fct_contrat') }}
+    group by buyer_organisation_key
+),
+
+-- buyer name shown: the parent name of the seed when the buyer is mapped, else the spelling with the most awards
+buyer_main as (
+    select
+        f.buyer_organisation_key as organisation_key,
+        coalesce(bm.parent_name, f.buyer_name) as name
+    from {{ ref('fct_contrat') }} as f
+    inner join {{ ref('int_organisation__buyer_matches') }} as bm on bm.buyer_name = f.buyer_name
+    group by all
+    qualify row_number() over (partition by f.buyer_organisation_key order by count(*) desc, name) = 1
+),
+
 spine as (
     select
         organisation_key,
         iff(startswith(organisation_key, 'NAME:'), null, organisation_key) as neq
-    from seao
-    -- step 4: union all the lobby organisation keys here
+    from (
+        select organisation_key from seao
+        union
+        select organisation_key from buyers
+        -- step 4: union the lobby organisation keys here
+    )
 ),
 
 req as (
@@ -58,14 +91,15 @@ req as (
 select
     s.organisation_key,
     s.neq,
-    coalesce(r.display_name, main.name) as name,
+    coalesce(r.display_name, main.name, bmain.name) as name,
     iff(r.display_name is not null, 'REQ', 'SEAO') as name_source,
     s.neq is not null as has_neq,
     r.neq is not null as is_in_req,
     seao.organisation_key is not null as is_seao_supplier,
+    buyers.organisation_key is not null as is_seao_buyer,
 
-    -- SEAO (main record, its most recent case; counts over all merged records)
-    seao.key_count as seao_key_count,
+    -- SEAO supplier (main record, its most recent case; counts over all merged records; 0 / null for buyers only)
+    coalesce(seao.key_count, 0) as seao_key_count,
     main.name as seao_name,
     seao.name_count as seao_name_count,
     main.neq_raw as seao_neq_raw,
@@ -77,6 +111,15 @@ select
     seao.award_count as seao_award_count,
     seao.first_seen_week_start as seao_first_seen_week_start,
     seao.last_seen_week_start as seao_last_seen_week_start,
+
+    -- SEAO buyer (null when the organisation never bought)
+    bmain.name as seao_buyer_name,
+    buyers.name_count as seao_buyer_name_count,
+    buyers.id_count as seao_buyer_id_count,
+    buyers.award_count as seao_buyer_award_count,
+    buyers.amount as seao_buyer_amount,
+    buyers.first_award_date as seao_buyer_first_award_date,
+    buyers.last_award_date as seao_buyer_last_award_date,
 
     -- REQ (latest snapshot)
     r.legal_name as req_legal_name,
@@ -100,4 +143,6 @@ select
 from spine as s
 left join seao on seao.organisation_key = s.organisation_key
 left join main on main.organisation_key = s.organisation_key
+left join buyers on buyers.organisation_key = s.organisation_key
+left join buyer_main as bmain on bmain.organisation_key = s.organisation_key
 left join req as r on r.neq = s.neq

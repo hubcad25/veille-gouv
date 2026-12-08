@@ -24,7 +24,7 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'unmatched']
       - name: req_candidate_count
         description: "NAME: suppliers only: REQ NEQs sharing the normalized name (any name type). Null for NEQ suppliers."
       - name: is_tiebreak_conflict
@@ -46,3 +46,29 @@ models:
         data_tests: [not_null]
       - name: is_establishment
         data_tests: [not_null]
+
+  - name: int_organisation__buyer_matches
+    description: "1 SEAO buyer name -> resolved organisation_key (same key space as suppliers) and match_method. Parent mapping by the seed seao_buyer_parents, then REQ name rules. Table in STAGING, read by fct_contrat and dim_organisation."
+    columns:
+      - name: buyer_name
+        description: "stg_seao__contrats.buyer_name as published (fct_contrat joins on it)."
+        data_tests: [unique, not_null]
+      - name: buyer_normalized_name
+        description: "normalize_name(buyer_name), else upper(buyer_name)."
+        data_tests: [not_null]
+      - name: buyer_id_count
+        description: "SEAO buyer ids (OP-<n>) published with this name."
+      - name: parent_pattern
+        description: "seao_buyer_parents pattern applied (null when the buyer is not mapped)."
+      - name: normalized_name
+        description: "Name used for the REQ lookup: normalized parent name when mapped, else buyer_normalized_name."
+        data_tests: [not_null]
+      - name: organisation_key
+        description: "NEQ (seed, REQ legal name, current legal name, supplier resolution), else NAME: + normalized_name."
+        data_tests: [not_null]
+      - name: match_method
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'unmatched']

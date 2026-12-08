@@ -14,7 +14,8 @@ zones <- tribble(
   "staging",   "STAGING",                   "vues · dbt_build.yml",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
   "mon",       "Surveillance",              "MARTS · vue SQL (hors dbt)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
   "int",       "Résolution",                "tables dans STAGING",              16.2,  20.6,  4.95,   7.35,  "#eef2ff", "#6366f1", FALSE,
-  "marts",     "MARTS",                     "tables · dbt_build.yml",     21.3,  24.1,  1.55,   7.4,   "#fff7ed", "#ea580c", FALSE
+  "intb",      "Résolution des acheteurs",  NA,                                  16.2,  20.6,  0.4,   2.85,   "#eef2ff", "#6366f1", FALSE,
+  "marts",     "MARTS",                     "tables · dbt_build.yml",     21.3,  24.1,  1.15,   7.4,   "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -36,7 +37,9 @@ nodes <- tribble(
   "match",    18.4, 6.6,  4.2, 1.0,  "int_organisation__name_matches", "clé SEAO → organisation\nNEQ, nom, code postal", "white", "#334155", FALSE,
   "health",   14.0, 9.4,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
   "fct",      22.7, 3.2,  2.7, 1.1,  "fct_contrat",              "1 ligne = 1 adjudication\nqui, combien, gré à gré", "white", "#334155", FALSE,
-  "dim",      22.7, 6.3,  2.7, 1.2,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
+  "dim",      22.7, 6.3,  2.7, 1.2,  "dim_organisation",         "1 ligne = 1 organisation\nfournisseur et/ou acheteur", "white", "#334155", FALSE,
+  "bmatch",   18.4, 2.2,  4.2, 0.75,  "int_organisation__buyer_matches", "nom d'acheteur → organisation", "white", "#334155", FALSE,
+  "seed",     18.4, 1.4,  3.6, 0.45,  "seao_buyer_parents  (seed)", NA,                                           "#fefce8", "#a16207", FALSE,
   "app",      26.8, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n(temporaire)",             "white",   "#334155", FALSE,
   "site",     26.3, 4.4,  2.6, 1.1,  "Site",                     "contrats, organisations\npage /statut",       "#f8fafc", "#64748b", TRUE
 )
@@ -62,6 +65,10 @@ edges <- list(
   list(from = "match",    to = "dim",      path = list(R("match"), L("dim", 0.3))),
   list(from = "fourn",    to = "dim",      path = list(R("fourn", -0.4), L("dim", -0.4))),
   list(from = "autres",   to = "dim",      path = elbow(R("autres", 0.25), L("dim", 0.5), 21.15), label = "NEQ", lx = 18.4, ly = 7.65, col = "#94a3b8"),
+  list(from = "contrats", to = "bmatch",   path = elbow(R("contrats", -0.3), L("bmatch"), 16.0)),
+  list(from = "seed",     to = "bmatch",   path = list(B("seed"), T("bmatch"))),
+  list(from = "bmatch",   to = "fct",      path = list(R("bmatch"), c(22.0, 2.2), T("fct", -0.7))),
+  list(from = "fct",      to = "dim",      path = list(B("fct", 0.6), T("dim", 0.6)), label = "rôle acheteur", lx = 23.35, ly = 4.8),
   list(from = "fct",      to = "site",     path = elbow(R("fct"), L("site", -0.25), 24.75)),
   list(from = "dim",      to = "site",     path = elbow(R("dim"), L("site", 0.25), 24.75)),
   list(from = "log",      to = "health",   path = list(B("log", 0.6), c(10.2, 9.25), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.25),

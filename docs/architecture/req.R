@@ -15,7 +15,7 @@ zones <- tribble(
   "raw",     "RAW",                        "tel que reçu · 1 snapshot par chargement", 7.7, 11.5, -2.9,   8.0,   "#dcfce7", "#16a34a", FALSE,
   "staging", "STAGING",                    "vues · dbt_build.yml",           12.1,  15.9,  0.4,   7.6,   "#eff6ff", "#3b82f6", FALSE,
   "mon",     "Surveillance",               "MARTS · vue SQL",                       12.1,  15.9,  8.0,  10.2,   "#fdf2f8", "#db2777", FALSE,
-  "int",     "Résolution",                 "tables dans STAGING",                   16.2,  20.6,  0.4,   5.2,   "#eef2ff", "#6366f1", FALSE,
+  "int",     "Résolution",                 "tables dans STAGING",                   16.2,  20.6,  0.4,   7.35,   "#eef2ff", "#6366f1", FALSE,
   "marts",   "MARTS",                      "tables · dbt_build.yml",       21.3,  24.1,  1.55,  6.8,   "#fff7ed", "#ea580c", FALSE
 )
 
@@ -39,11 +39,12 @@ nodes <- tribble(
   "ent",     14.0, 2.0,  3.4, 1.1,  "stg_req__entreprises",     "1 ligne = 1 NEQ\nsnapshot le plus récent",       "white",   "#334155", FALSE,
   "noms",    14.0, 3.9,  3.4, 1.1,  "stg_req__noms",            "noms et autres noms\n(relier SEAO, lobby)",     "white",   "#334155", FALSE,
   "etab",    14.0, 5.5,  3.4, 1.0,  "stg_req__etablissements",  "adresses, activité",                            "white",   "#334155", TRUE,
-  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__fournisseurs",  "autre source (SEAO)",                           "white",   muted,     FALSE,
+  "autres",  14.0, 6.85, 3.4, 0.9,  "stg_seao__*",             "fournisseurs, acheteurs",                           "white",   muted,     FALSE,
   "health",  14.0, 9.3,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "REQ : % NEQ SEAO inconnus\n(> 2 %) ou âge > 90 j", "white",   "#334155", FALSE,
   "postal",  18.4, 1.75, 4.2, 1.1,  "int_req__postal_codes",    "1 ligne = NEQ × code postal\nsiège + établissements", "white", "#334155", FALSE,
   "match",   18.4, 4.2,  4.2, 1.3,  "int_organisation__name_matches", "nom SEAO → 1 NEQ (exact,\ndépartage, autre nom)\nconfirmé par code postal", "white", "#334155", FALSE,
-  "dim",     22.7, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nSEAO + REQ (lobby : ét. 4)", "white", "#334155", FALSE,
+  "bmatch",  18.4, 6.85, 4.2, 0.8,  "int_organisation__buyer_matches", "acheteur → 1 NEQ (nom légal)", "white", "#334155", FALSE,
+  "dim",     22.7, 4.3,  2.7, 1.1,  "dim_organisation",         "1 ligne = 1 organisation\nfournisseur et/ou acheteur", "white", "#334155", FALSE,
   "app",     25.8, 7.6,  2.4, 1.1,  "app/health.py",            "Streamlit local\n+ carte REQ",                    "white",   "#334155", FALSE
 )
 
@@ -73,7 +74,10 @@ edges <- list(
   list(from = "noms",    to = "ent",     path = list(T("noms"), B("ent")), label = "meilleur nom", lx = 14.0, ly = 2.95),
   list(from = "autres",  to = "match",   path = elbow(R("autres", -0.2), L("match", 0.3), 16.05), col = muted),
   list(from = "match",   to = "dim",     path = list(R("match"), L("dim", -0.1))),
-  list(from = "autres",  to = "dim",     path = elbow(R("autres", 0.2), L("dim", 0.35), 21.1), label = "NEQ", lx = 18.4, ly = 7.05, col = muted),
+  list(from = "autres",  to = "dim",     path = list(R("autres", 0.3), c(15.95, 7.15), c(15.95, 7.55), c(21.1, 7.55), c(21.1, 4.65), L("dim", 0.35)), label = "NEQ", lx = 18.4, ly = 7.55, col = muted),
+  list(from = "autres",  to = "bmatch",  path = list(R("autres"), L("bmatch")), col = muted),
+  list(from = "noms",    to = "bmatch",  path = list(R("noms", 0.35), c(15.85, 4.25), c(15.85, 6.6), L("bmatch", -0.25))),
+  list(from = "bmatch",  to = "dim",     path = elbow(R("bmatch"), L("dim", 0.15), 20.9)),
   list(from = "monitor", to = "issue",   path = list(L("monitor"), R("issue")), label = "si dépassé", lx = 3.4, ly = 9.75, col = "#dc2626"),
   list(from = "health",  to = "monitor", path = list(L("health", 0.15), R("monitor", 0)), label = "seuils REQ", lx = 9.0, ly = 9.45),
   list(from = "log",     to = "health",  path = list(B("log", 0.6), c(10.2, 9.15), L("health", -0.15)), label = "lu par", lx = 11.2, ly = 9.15),

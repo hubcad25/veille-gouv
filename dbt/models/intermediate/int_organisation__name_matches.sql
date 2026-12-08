@@ -17,6 +17,10 @@
 --   * 'other_name_postal': the name is only an "autre nom" of exactly one NEQ, confirmed by a common postal
 --     code (registration status not required: Téluq, cégeps, band councils are "non immatriculés").
 --     Without a postal code about a third of these links were wrong (3.2a sample), so they stay unmatched.
+--   * 'name_current_legal' (3.3): public bodies only (the normalized name is also a SEAO buyer name), several NEQs
+--     share the name and exactly one has it as its current legal name, registration not required (public bodies are
+--     "non immatriculées"); applied when the rules above give nothing. Same rule as int_organisation__buyer_matches,
+--     so a city seen as buyer and as supplier gets one key (Ville de Montréal: 8831854870, not the old 8811025574).
 --   * Consortiums (Consortium, Groupement, coentreprise, SEP, JV, "A / B", "A + B", "A inc. et B") are not
 --     linked to a member firm (other_name_postal, or a tie-break on another name type): they will be a
 --     consortium -> member relation (step 4). A consortium's own legal name still matches.
@@ -83,6 +87,12 @@ seao_postal_codes as (
     where regexp_like(postal_code, '[A-Z][0-9][A-Z][0-9][A-Z][0-9]')
 ),
 
+-- normalized SEAO buyer names (public bodies), for name_current_legal
+buyer_names as (
+    select distinct coalesce(nullif({{ normalize_name('buyer_name') }}, ''), upper(buyer_name)) as normalized_name
+    from {{ ref('stg_seao__contrats') }}
+),
+
 req_names as (
     select
         neq,
@@ -139,8 +149,10 @@ candidates_postal as (
         ) as shares_postal_code,
         -- the NEQ existed during the whole SEAO period of the record
         coalesce(c.registration_date <= c.first_date, false)
-        and (c.is_active or coalesce(c.status_date >= c.last_date, false)) as covers_period
+        and (c.is_active or coalesce(c.status_date >= c.last_date, false)) as covers_period,
+        b.normalized_name is not null as is_buyer_name
     from candidates as c
+    left join buyer_names as b on b.normalized_name = c.normalized_name
 ),
 
 tiebreaks as (
@@ -165,7 +177,14 @@ tiebreaks as (
             and not any_value(is_consortium) and count_if(shares_postal_code) = 1,
             max(iff(shares_postal_code, neq, null)),
             null
-        ) as other_name_neq
+        ) as other_name_neq,
+        -- several NEQs, public body (also a SEAO buyer name): the only current legal name, registration not required
+        iff(
+            any_value(req_neq_count) >= 2 and count_if(has_current_legal_name) = 1
+            and any_value(is_buyer_name),
+            max(iff(has_current_legal_name, neq, null)),
+            null
+        ) as current_legal_neq
     from candidates_postal
     group by normalized_name
 ),
@@ -181,10 +200,13 @@ resolved_records as (
             -- conflict: the record's dates decide
             when cs.covers_period and not cp.covers_period then 'name_tiebreak_status'
             when cp.covers_period and not cs.covers_period then 'name_tiebreak_postal'
+            when t.status_neq is null and t.postal_neq is null and t.current_legal_neq is not null
+                then 'name_current_legal'
         end as match_method,
         t.status_neq,
         t.postal_neq,
         t.other_name_neq,
+        t.current_legal_neq,
         t.status_neq <> t.postal_neq as is_tiebreak_conflict
     from tiebreaks as t
     left join candidates_postal as cs on cs.normalized_name = t.normalized_name and cs.neq = t.status_neq
@@ -206,6 +228,7 @@ matched as (
             when r.match_method = 'other_name_postal' then r.other_name_neq
             when r.match_method = 'name_tiebreak_status' then r.status_neq
             when r.match_method = 'name_tiebreak_postal' then r.postal_neq
+            when r.match_method = 'name_current_legal' then r.current_legal_neq
         end as req_neq,
         r.is_tiebreak_conflict
     from suppliers as s

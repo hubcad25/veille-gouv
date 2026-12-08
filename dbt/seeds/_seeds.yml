@@ -1,0 +1,24 @@
+version: 2
+
+seeds:
+  - name: seao_buyer_parents
+    description: "Manual mappings of SEAO buyer names to their parent organisation (3.3): buying units (directions, services, arrondissements), sigles added to the name, renamed ministries. Short on purpose: the biggest buyers by amount and obvious variants; source of each row in `source`. Read by int_organisation__buyer_matches."
+    columns:
+      - name: buyer_name_pattern
+        description: "normalize_name() of the buyer name (exact) or its first words (prefix, whole words)."
+        data_tests: [unique, not_null]
+      - name: match_type
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['exact', 'prefix']
+      - name: parent_name
+        description: "Parent organisation name, looked up in the REQ like a buyer name."
+        data_tests: [not_null]
+      - name: parent_neq
+        description: "NEQ set by hand when the REQ name rules cannot find it (autre nom, two NEQs with the same legal name)."
+        data_tests: [valid_neq]
+      - name: source
+        description: "Why the mapping holds (REQ names, SEAO names)."
+        data_tests: [not_null]

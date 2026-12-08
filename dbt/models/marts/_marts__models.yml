@@ -16,12 +16,29 @@ models:
                 to: ref('dim_organisation')
                 field: organisation_key
       - name: match_method
-        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), name_tiebreak_status (several NEQs, the only registered one with it as current legal name), name_tiebreak_postal (several NEQs, the only one with a common postal code), other_name_postal (other name of one NEQ + common postal code), unmatched (NAME: key)."
+        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), name_tiebreak_status (several NEQs, the only registered one with it as current legal name), name_tiebreak_postal (several NEQs, the only one with a common postal code), other_name_postal (other name of one NEQ + common postal code), name_current_legal (public body also seen as SEAO buyer, several NEQs, the only current legal name), unmatched (NAME: key)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'unmatched']
+      - name: buyer_organisation_key
+        description: "Resolved buyer (int_organisation__buyer_matches): buying units mapped to their parent (seed seao_buyer_parents), NEQ found by name in the REQ, else NAME: + normalized name. Same key space as organisation_key."
+        data_tests:
+          - not_null
+          - relationships:
+              arguments:
+                to: ref('dim_organisation')
+                field: organisation_key
+      - name: buyer_match_method
+        description: "How the buyer was tied to buyer_organisation_key: seed_neq (NEQ set in the seed), name_exact, name_current_legal (several NEQs, the only current legal name; public bodies are not registered), supplier_resolution (same name as a supplier record resolved by tie-break), unmatched (NAME: key)."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'unmatched']
+      - name: buyer_name
+        description: "Buyer name as published: the buying unit (direction, service), kept for traceability."
       - name: seao_supplier_key
         description: "Supplier key as published (stg_seao__adjudications.supplier_key), before resolution."
         data_tests: [not_null]
@@ -43,7 +60,7 @@ models:
         data_tests: [not_null]
 
   - name: dim_organisation
-    description: "1 organisation seen in a source (for now: SEAO suppliers), REQ fields when its NEQ is in the latest snapshot."
+    description: "1 organisation seen in a source (SEAO suppliers and buyers, one row per entity with role flags), REQ fields when its NEQ is in the latest snapshot."
     columns:
       - name: organisation_key
         description: "NEQ (published in SEAO or found by name in the REQ: exact legal name, tie-break, other name + postal code), else NAME: + normalized name (int_organisation__name_matches)."
@@ -59,8 +76,24 @@ models:
               arguments:
                 values: ['REQ', 'SEAO']
       - name: seao_key_count
-        description: "SEAO supplier keys merged into this organisation (NEQ record + NAME: records, spellings)."
+        description: "SEAO supplier keys merged into this organisation (NEQ record + NAME: records, spellings); 0 for buyers only."
         data_tests: [not_null]
+      - name: is_seao_supplier
+        data_tests: [not_null]
+      - name: is_seao_buyer
+        description: "Buyer of at least one award in fct_contrat (buyer_organisation_key)."
+        data_tests: [not_null]
+      - name: seao_buyer_name
+        description: "Parent name of the seed when the buyer is mapped, else the buyer spelling with the most awards."
+      - name: seao_buyer_name_count
+        description: "Distinct SEAO buyer names (buying units, spellings) mapped to this organisation."
+      - name: seao_buyer_id_count
+        description: "Distinct SEAO buyer ids (OP-<n>, per buying unit)."
+      - name: seao_buyer_award_count
+        description: "Awards in fct_contrat with this organisation as buyer."
+      - name: seao_buyer_amount
+        description: "Sum of fct_contrat.amount as buyer, outliers (is_amount_outlier) excluded (CAD)."
+        data_tests: [non_negative]
       - name: is_in_req
         description: "NEQ found in the latest REQ snapshot (false for name keys and the NEQs missing from the ZIP)."
         data_tests: [not_null]
