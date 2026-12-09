@@ -1,7 +1,8 @@
 # Entity resolution: how SEAO supplier records (a NEQ record, or NAME: records for suppliers without NEQ)
 # merge into one organisation (int_organisation__name_matches). Four real SEAO companies → entites.png
 # Built: normalize_name, NAME: spellings regrouped, cases ① (exact legal name, 1 NEQ), ② (several NEQs, tie-break),
-# ③ (other name of 1 NEQ + postal code). Planned: ④ (fuzzy + postal code). ⑤ = no link.
+# ③ (other name of 1 NEQ + postal code), ⑤ (NAME: records merged with each other, 3.2e). Planned: ④ (fuzzy + postal
+# code). ⑥ = no link.
 # Run: Rscript docs/architecture/entites.R
 # Edit the three tables below (zones, nodes, edges); drawing code is shared in draw.R.
 
@@ -10,10 +11,10 @@ source(file.path(if (length(a <- grep("--file=", commandArgs(FALSE), value = TRU
 # Zones (clusters) ------------------------------------------------------------
 zones <- tribble(
   ~id,    ~title,                         ~subtitle,                          ~xmin, ~xmax, ~ymin, ~ymax, ~fill,     ~col,      ~planned,
-  "now",  "Avant",                        "fiches fournisseurs SEAO",          0.2,   4.6,   0.3,  16.8,  "#eff6ff", "#3b82f6", FALSE,
-  "norm", "normalize_name()",             "nom → clé de comparaison",          5.0,   8.6,   0.3,  16.8,  "#fefce8", "#ca8a04", FALSE,
-  "req",  "REQ · stg_req__noms",          "noms, statut, codes postaux",   9.0,  12.8,   0.3,  16.8,  "#dcfce7", "#16a34a", FALSE,
-  "after", "Après",                       "dim_organisation",                 13.2,  17.4,   0.3,  16.8,  "#fff7ed", "#ea580c", FALSE
+  "now",  "Avant",                        "fiches fournisseurs SEAO",          0.2,   4.6,   0.3,  19.8,  "#eff6ff", "#3b82f6", FALSE,
+  "norm", "normalize_name()",             "nom → clé de comparaison",          5.0,   8.6,   0.3,  19.8,  "#fefce8", "#ca8a04", FALSE,
+  "req",  "REQ · stg_req__noms",          "noms, statut, codes postaux",   9.0,  12.8,   0.3,  19.8,  "#dcfce7", "#16a34a", FALSE,
+  "after", "Après",                       "dim_organisation",                 13.2,  17.4,   0.3,  19.8,  "#fff7ed", "#ea580c", FALSE
 )
 
 # Nodes -----------------------------------------------------------------------
@@ -45,11 +46,17 @@ nodes <- tribble(
   "s_k",  6.8,   12.9,  3.2, 1.0,  "GROUPEMENT MOBILITE",       "INTER RIVESS",                                 "white",   "#334155", FALSE,
   "s_r",  10.9,  12.9,  3.4, 1.5,  "④ aucune clé égale",        "Jaro-Winkler 0,99 :\nautre nom du NEQ\n+ même code postal", "white", "#334155", TRUE,
   "s_a",  15.3,  13.5, 3.8, 2.0,  "Stantec",                   "1170241336\n1 519 adj. · 458,7 M$\n2 fiches → 1",            "white",   "#334155", TRUE,
-  # ⑤ no link: many close names, nothing confirms
-  "r_n",  2.4,  15.9,  3.8, 1.0,  "NAME:RÉSIDENCE MARIE",      "VEILLEUX · 3 adj. · 8,7 M$",                   "white",   "#334155", FALSE,
-  "r_k",  6.8,  15.9,  3.2, 1.0,  "RESIDENCE MARIE",           "VEILLEUX",                                     "white",   "#334155", FALSE,
-  "r_r",  10.9, 15.9,  3.4, 1.5,  "⑤ aucune clé égale",        "0,94 « Marie Michelle »\n234 noms proches\nrien ne confirme", "white", "#334155", TRUE,
-  "r_a",  15.3, 15.9,  3.8, 1.0,  "Pas de lien",               "la fiche NAME: reste",                         "#fee2e2", "#dc2626", TRUE
+  # ⑤ NAME: records merged with each other (3.2e): typo, same postal code, survivor = most awards
+  "m_n1", 2.4,  15.9,  3.8, 1.0,  "NAME:CANADIAN RESEARCH",    "KNOWLEDGE NE TWORK\n9 adj. · 432,1 M$",        "white",   "#334155", FALSE,
+  "m_n2", 2.4,  17.1,  3.8, 1.0,  "NAME:CANADIAN RESEARCH",    "KNOWLEDGE NETWORK\n58 adj. · 36,9 M$",         "white",   "#334155", FALSE,
+  "m_k",  6.8,  15.9,  3.2, 1.0,  "CANADIAN RESEARCH",         "KNOWLEDGE NE TWORK",                           "white",   "#334155", FALSE,
+  "m_r",  10.9, 15.9,  3.4, 1.8,  "⑤ aucun NEQ",               "autre fiche NAME:\nmême code postal\nJaro-Winkler 0,99\n→ la plus d'adj.", "white", "#334155", FALSE,
+  "m_a",  15.3, 16.5,  3.8, 2.3,  "Canadian Research",         "Knowledge Network (NAME:)\n68 adj. · 469,1 M$\n3 fiches → 1", "white", "#334155", FALSE,
+  # ⑥ no link: many close names, nothing confirms
+  "r_n",  2.4,  18.9,  3.8, 1.0,  "NAME:RÉSIDENCE MARIE",      "VEILLEUX · 3 adj. · 8,7 M$",                   "white",   "#334155", FALSE,
+  "r_k",  6.8,  18.9,  3.2, 1.0,  "RESIDENCE MARIE",           "VEILLEUX",                                     "white",   "#334155", FALSE,
+  "r_r",  10.9, 18.9,  3.4, 1.5,  "⑥ aucune clé égale",        "0,94 « Marie Michelle »\n234 noms proches\nrien ne confirme", "white", "#334155", TRUE,
+  "r_a",  15.3, 18.9,  3.8, 1.0,  "Pas de lien",               "la fiche NAME: reste",                         "#fee2e2", "#dc2626", TRUE
 )
 
 # Edges -----------------------------------------------------------------------
@@ -71,9 +78,13 @@ edges <- list(
   list(from = "s_k",  to = "s_r", path = list(R("s_k"), L("s_r"))),
   list(from = "s_r",  to = "s_a", path = list(R("s_r"), L("s_a", -0.6))),
   list(from = "s_q",  to = "s_a", path = list(R("s_q"), L("s_a", 0.6)), label = "déjà par NEQ", lx = 10.9, ly = 14.1),
+  list(from = "m_n1", to = "m_k", path = list(R("m_n1"), L("m_k"))),
+  list(from = "m_k",  to = "m_r", path = list(R("m_k"), L("m_r"))),
+  list(from = "m_r",  to = "m_a", path = list(R("m_r"), L("m_a", -0.6))),
+  list(from = "m_n2", to = "m_a", path = list(R("m_n2"), L("m_a", 0.6)), label = "survivante, clé gardée", lx = 10.9, ly = 17.1),
   list(from = "r_n",  to = "r_k", path = list(R("r_n"), L("r_k"))),
   list(from = "r_k",  to = "r_r", path = list(R("r_k"), L("r_r"))),
   list(from = "r_r",  to = "r_a", path = list(R("r_r"), L("r_a")), col = "#dc2626")
 )
 
-draw_flow(zones, nodes, edges, file.path(script_dir(), "entites.png"), xlim = c(0, 17.6), ylim = c(0, 17))
+draw_flow(zones, nodes, edges, file.path(script_dir(), "entites.png"), xlim = c(0, 17.6), ylim = c(0, 20))

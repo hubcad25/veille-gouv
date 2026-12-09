@@ -16,12 +16,12 @@ models:
                 to: ref('dim_organisation')
                 field: organisation_key
       - name: match_method
-        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), name_tiebreak_status (several NEQs, the only registered one with it as current legal name), name_tiebreak_postal (several NEQs, the only one with a common postal code), other_name_postal (other name of one NEQ + common postal code), name_current_legal (public body also seen as SEAO buyer, several NEQs, the only current legal name), unmatched (NAME: key)."
+        description: "How the supplier was tied to organisation_key: neq (NEQ published in SEAO), name_exact (normalized name = legal name of exactly one REQ NEQ), name_tiebreak_status (several NEQs, the only registered one with it as current legal name), name_tiebreak_postal (several NEQs, the only one with a common postal code), other_name_postal (other name of one NEQ + common postal code), name_current_legal (public body also seen as SEAO buyer, several NEQs, the only current legal name), name_merge (NAME: record merged into another NAME: record: common postal code, Jaro-Winkler >= 95), unmatched (NAME: key)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'name_merge', 'unmatched']
       - name: buyer_organisation_key
         description: "Resolved buyer (int_organisation__buyer_matches): buying units mapped to their parent (seed seao_buyer_parents), NEQ found by name in the REQ, else NAME: + normalized name. Same key space as organisation_key."
         data_tests:
@@ -31,12 +31,12 @@ models:
                 to: ref('dim_organisation')
                 field: organisation_key
       - name: buyer_match_method
-        description: "How the buyer was tied to buyer_organisation_key: seed_neq (NEQ set in the seed), name_exact, name_current_legal (several NEQs, the only current legal name; public bodies are not registered), supplier_resolution (same name as a supplier record resolved by tie-break), unmatched (NAME: key)."
+        description: "How the buyer was tied to buyer_organisation_key: seed_neq (NEQ set in the seed), name_exact, name_current_legal (several NEQs, the only current legal name; public bodies are not registered), supplier_resolution (same name as a supplier record resolved by tie-break), name_merge (same name as a supplier record merged into another NAME: record), unmatched (NAME: key)."
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'unmatched']
+                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'name_merge', 'unmatched']
       - name: buyer_name
         description: "Buyer name as published: the buying unit (direction, service), kept for traceability."
       - name: seao_supplier_key

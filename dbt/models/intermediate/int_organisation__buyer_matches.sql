@@ -13,7 +13,9 @@
 --      are "non immatriculées" (NI). Ex. Ville de Montréal: old NEQ 8811025574 (former name), current 8831854870.
 --   4. 'supplier_resolution': the normalized name is a NAME: supplier record resolved to a NEQ by
 --      int_organisation__name_matches (tie-break by postal code, other name + postal code).
---   5. 'unmatched': "NAME:" + normalized name (the same key as an unmatched supplier with that name).
+--   5. 'name_merge' (3.2e): the normalized name is a NAME: supplier record merged into another NAME: record
+--      (int_organisation__name_matches): the buyer takes the survivor's NAME: key, so both roles keep one key.
+--   6. 'unmatched': "NAME:" + normalized name (the same key as an unmatched supplier with that name).
 -- Not merged on purpose: CISSS / CIUSSS into Santé Québec (8879690699 lists them as other names since 2024, but
 -- their older contracts belong to the then-separate establishments, which keep their own NEQ or NAME: key).
 -- Materialized as a table in STAGING (the transformer role can only create in STAGING and MARTS).
@@ -81,9 +83,12 @@ req_keys as (
     group by normalized_name
 ),
 
--- NAME: supplier records resolved to a NEQ by name (one result per normalized name)
+-- NAME: supplier records resolved to a NEQ by name, or merged into another NAME: record (one result per normalized name)
 supplier_resolutions as (
-    select normalized_name, any_value(organisation_key) as organisation_key
+    select
+        normalized_name,
+        any_value(organisation_key) as organisation_key,
+        boolor_agg(match_method = 'name_merge') as is_name_merge
     from {{ ref('int_organisation__name_matches') }}
     where match_method not in ('neq', 'unmatched')
     group by normalized_name
@@ -96,6 +101,7 @@ matched as (
             when m.parent_neq is not null then 'seed_neq'
             when k.req_neq_count = 1 and k.req_legal_neq_count = 1 then 'name_exact'
             when k.req_neq_count >= 2 and k.req_current_legal_neq_count = 1 then 'name_current_legal'
+            when s.is_name_merge then 'name_merge'
             when s.organisation_key is not null then 'supplier_resolution'
             else 'unmatched'
         end as match_method,

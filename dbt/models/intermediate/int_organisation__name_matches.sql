@@ -24,6 +24,13 @@
 --   * Consortiums (Consortium, Groupement, coentreprise, SEP, JV, "A / B", "A + B", "A inc. et B") are not
 --     linked to a member firm (other_name_postal, or a tie-break on another name type): they will be a
 --     consortium -> member relation (step 4). A consortium's own legal name still matches.
+--   * 'name_merge' (3.2e): records left without NEQ by the rules above that are the same firm under another
+--     spelling (typo, suffix): a common SEAO postal code and JAROWINKLER_SIMILARITY >= 95 on the normalized names
+--     (fuzzy join blocked by postal code). Consortiums and judges ("Honorable": every judge has the courthouse
+--     address) are excluded. organisation_key = "NAME:" + the survivor's normalized name.
+--     Survivor and no chaining: records are ranked by awards (desc), then normalized name (asc). A record is a hub
+--     when none of its pairs ranks higher; a record merges into its best-ranked pair that is a hub, else it stays
+--     on its own. Every merge is a direct pair with the survivor (A~B, B~C, A not~C with A on top: C stays alone).
 --   * 'unmatched': anything else. organisation_key = "NAME:" + normalized name, so spellings that only differ
 --     by case, accents, punctuation or legal form share one key (Hydro-Québec, HYDRO QUEBEC).
 -- Investigation, rules and samples: docs/architecture/README.md ("Enquête 3.2b").
@@ -35,6 +42,7 @@ with suppliers as (
         neq,
         name,
         postal_code,
+        award_count,
         first_seen_week_start,
         last_seen_week_start,
         coalesce(nullif({{ normalize_name('name') }}, ''), upper(name)) as normalized_name,
@@ -62,6 +70,7 @@ records as (
     select
         s.normalized_name,
         boolor_agg(s.is_consortium_name) as is_consortium,
+        sum(s.award_count) as award_count,
         coalesce(min(a.first_award_date), min(s.first_seen_week_start)) as first_date,
         coalesce(max(a.last_award_date), max(s.last_seen_week_start)) as last_date
     from name_suppliers as s
@@ -213,6 +222,50 @@ resolved_records as (
     left join candidates_postal as cp on cp.normalized_name = t.normalized_name and cp.neq = t.postal_neq
 ),
 
+-- 3.2e: NAME: records still without NEQ, merged with each other (same postal code + Jaro-Winkler >= 95)
+merge_records as (
+    select
+        rec.normalized_name,
+        row_number() over (order by rec.award_count desc, rec.normalized_name) as merge_rank
+    from records as rec
+    left join req_keys as k on k.normalized_name = rec.normalized_name
+    left join resolved_records as r on r.normalized_name = rec.normalized_name
+    where not coalesce(k.req_neq_count = 1 and k.req_legal_neq_count = 1, false)
+        and r.match_method is null
+        and not rec.is_consortium
+        and not regexp_like(rec.normalized_name, '(.* )?HONORABLE( .*)?')
+),
+
+merge_pairs as (
+    select distinct
+        a.normalized_name,
+        b.normalized_name as pair_name,
+        ra.merge_rank,
+        rb.merge_rank as pair_rank
+    from seao_postal_codes as a
+    inner join seao_postal_codes as b
+        on b.postal_code = a.postal_code
+        and b.normalized_name <> a.normalized_name
+    inner join merge_records as ra on ra.normalized_name = a.normalized_name
+    inner join merge_records as rb on rb.normalized_name = b.normalized_name
+    where jarowinkler_similarity(a.normalized_name, b.normalized_name) >= 95
+),
+
+merge_hubs as (
+    select normalized_name
+    from merge_pairs
+    group by normalized_name
+    having min(pair_rank) > min(merge_rank)
+),
+
+merges as (
+    select p.normalized_name, p.pair_name as survivor_name
+    from merge_pairs as p
+    inner join merge_hubs as h on h.normalized_name = p.pair_name
+    where p.pair_rank < p.merge_rank
+    qualify row_number() over (partition by p.normalized_name order by p.pair_rank) = 1
+),
+
 matched as (
     select
         s.*,
@@ -221,6 +274,7 @@ matched as (
             when s.neq is not null then 'neq'
             when k.req_neq_count = 1 and k.req_legal_neq_count = 1 then 'name_exact'
             when r.match_method is not null then r.match_method
+            when mg.survivor_name is not null then 'name_merge'
             else 'unmatched'
         end as match_method,
         case
@@ -230,6 +284,7 @@ matched as (
             when r.match_method = 'name_tiebreak_postal' then r.postal_neq
             when r.match_method = 'name_current_legal' then r.current_legal_neq
         end as req_neq,
+        mg.survivor_name,
         r.is_tiebreak_conflict
     from suppliers as s
     left join req_keys as k
@@ -237,6 +292,9 @@ matched as (
         and s.neq is null
     left join resolved_records as r
         on r.normalized_name = s.normalized_name
+        and s.neq is null
+    left join merges as mg
+        on mg.normalized_name = s.normalized_name
         and s.neq is null
 )
 
@@ -247,6 +305,7 @@ select
     case
         when match_method = 'neq' then neq
         when match_method = 'unmatched' then 'NAME:' || normalized_name
+        when match_method = 'name_merge' then 'NAME:' || survivor_name
         else req_neq
     end as organisation_key,
     match_method,

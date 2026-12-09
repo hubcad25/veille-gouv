@@ -17,14 +17,14 @@ models:
         description: "normalize_name(seao_name), else upper(seao_name) when the normalized name is empty."
         data_tests: [not_null]
       - name: organisation_key
-        description: "NEQ (SEAO NEQ, or REQ NEQ found by name: exact legal name, tie-break, other name + postal code), else NAME: + normalized name."
+        description: "NEQ (SEAO NEQ, or REQ NEQ found by name: exact legal name, tie-break, other name + postal code), else NAME: + normalized name (name_merge: the survivor's normalized name)."
         data_tests: [not_null]
       - name: match_method
         data_tests:
           - not_null
           - accepted_values:
               arguments:
-                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'unmatched']
+                values: ['neq', 'name_exact', 'name_tiebreak_status', 'name_tiebreak_postal', 'other_name_postal', 'name_current_legal', 'name_merge', 'unmatched']
       - name: req_candidate_count
         description: "NAME: suppliers only: REQ NEQs sharing the normalized name (any name type). Null for NEQ suppliers."
       - name: is_tiebreak_conflict
@@ -71,4 +71,4 @@ models:
           - not_null
           - accepted_values:
               arguments:
-                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'unmatched']
+                values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'name_merge', 'unmatched']

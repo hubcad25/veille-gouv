@@ -11,7 +11,8 @@
 -- organisation_key is the resolved supplier (int_organisation__name_matches): an award published without NEQ
 -- joins the NEQ organisation when its name matches exactly (match_method = 'name_exact'), through a tie-break
 -- between several NEQs (name_tiebreak_status, name_tiebreak_postal) or an other name confirmed by postal code
--- (other_name_postal).
+-- (other_name_postal); an award of a NAME: record merged into another NAME: record (typo, same postal code) takes the
+-- survivor's NAME: key (name_merge).
 
 with adjudications as (
     select *

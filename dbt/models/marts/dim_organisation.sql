@@ -4,7 +4,8 @@
 -- never seen in SEAO or lobbying); lobby organisations join the spine at step 4.
 -- organisation_key comes from int_organisation__name_matches (step 3): the NEQ when SEAO gives it or when the
 -- normalized name leads to one REQ NEQ (exact legal name, tie-break by status or postal code, other name confirmed
--- by postal code), else "NAME:" + normalized name (individuals, foreign suppliers, ambiguous names). Several SEAO supplier keys can share one organisation
+-- by postal code), else "NAME:" + normalized name (individuals, foreign suppliers, ambiguous names); NAME: records
+-- that are the same firm (typo, same postal code) share the survivor's key (name_merge). Several SEAO supplier keys can share one organisation
 -- (seao_key_count): seao_* fields come from the main one (the NEQ record first, then the one in the most cases);
 -- counts are summed (seao_ocid_count can count a case twice when two merged spellings appear in it).
 -- NEQs missing from the latest REQ ZIP (is_in_req = false) are kept with null req_* fields; once the REQ API
