@@ -1,8 +1,8 @@
 ---
 // Shared filter bar for /contrats and /classements, in one row above the table. Also exposes the
-// organisation and buyer slugs to client scripts (window.__links, read by lib/contracts-client.ts).
+// organisation and buyer page links to client scripts (window.__links, read by lib/contracts-client.ts).
 import Info from "./Info.astro";
-import { organisationSlugs, buyerSlugs } from "../lib/data";
+import { organisationLinks, buyerLinks } from "../lib/data";
 
 const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
 ---
@@ -67,8 +67,8 @@ const years = Array.from({ length: 2026 - 2017 + 1 }, (_, i) => 2017 + i);
   </label>
 </form>
 
-<script is:inline define:vars={{ organisationSlugs, buyerSlugs }}>
-  window.__links = { orgs: organisationSlugs, buyers: buyerSlugs };
+<script is:inline define:vars={{ organisationLinks, buyerLinks }}>
+  window.__links = { orgs: organisationLinks, buyers: buyerLinks };
 </script>
 
 <style>

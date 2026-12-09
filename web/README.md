@@ -18,8 +18,8 @@ Astro est fixé à 7.3 : la 7.4 exige Node >= 22.23.4.
 | URL | Contenu |
 |---|---|
 | `/` | recherche (entreprise, NEQ, ancien nom, organisme public), côté client sur `search-index.json` |
-| `/organisation/<NEQ>` ou `/organisation/nom-<nom>` | 3 chiffres, identité REQ, contrats (tri, export CSV, colonne « Lobbying avant »), mandats, principaux clients ; sans NEQ (clé `NAME:`) : mention et pas de fiche REQ |
-| `/organisme/<slug>` | 3 chiffres, montant par année (gré à gré), principaux fournisseurs, lobbying reçu, contrats récents |
+| `/organisation/<NEQ>` ou `/organisation/nom-<nom normalisé>` | 3 chiffres, identité REQ, contrats (tri, export CSV, colonne « Lobbying avant », mention « rattaché par nom »), mandats, principaux clients ; sans NEQ (clé `NAME:`) : mention et pas de fiche REQ. Une organisation qui a aussi une page d'organisme (Hydro-Québec, Ville de Montréal) redirige vers `/organisme/<slug>#fournisseur` |
+| `/organisme/<slug>` | une page par organisme acheteur (`buyer_organisation_key`) : 3 chiffres, noms publiés au SEAO (unités d'achat, graphies), montant par année, principaux fournisseurs, lobbying reçu, contrats récents (unité sous l'objet), section « Comme fournisseur » si l'organisme obtient aussi des contrats, identité REQ. Les anciens slugs (un par graphie SEAO) redirigent vers l'organisme |
 | `/contrats` | liste filtrable (texte, organisme, années, montant min. et max., gré à gré), 50 par page, export CSV de tout le filtre |
 | `/classements` | fournisseurs ou organismes publics classés par montant, nombre de contrats, part de gré à gré ; mêmes filtres ; calculé sur l'échantillon, donc indicatif |
 | `/methode` | sources et vocabulaire |
@@ -30,5 +30,5 @@ Astro est fixé à 7.3 : la 7.4 exige Node >= 22.23.4.
 - Échantillon : ~400 organisations (plus gros montants, noms connus, sociétés à numéro, tirage au hasard, 60 plus gros fournisseurs sans NEQ), leurs 150 contrats les plus récents, 120 plus gros organismes publics et leurs 150 contrats les plus récents.
 - Lu avec le compte dbt (`VEILLE_GOUV_TRANSFORMER`) : le rôle loader n'a aucun droit sur `MARTS`. L'export de nuit vers D1 devra avoir son propre rôle en lecture seule.
 - **Lobbying entièrement fictif** (`is_simulated = true`) : lobbyistes et cabinets inventés, institutions et dates calquées sur de vrais contrats, 25 % reliés par « nom similaire » pour tester l'affichage des liens probables. Aucune donnée du Carrefour Lobby (non autorisée).
-- Organismes publics identifiés par leur nom (les identifiants SEAO ne sont pas stables). Surprise : un même ministère apparaît sous deux graphies qui ne diffèrent que par la casse (« Mobilité durable » / « mobilité durable ») ; deux pages pour l'instant, à fusionner lors de la résolution des acheteurs dans dbt.
-- Sans NEQ, deux graphies d'un même nom font deux pages (« Microsoft Corporation » et « Microsoft Corporation, » → `nom-microsoft-corporation-2`) ; l'étape 3 (normalisation des noms) les regroupera.
+- Organismes publics = organisations acheteuses de `dim_organisation` (étape 3.3), clé `buyer_organisation_key` : le MTMD (7 noms au SEAO) a une seule page, la Ville de Montréal regroupe 66 services et arrondissements. Le nom de l'unité (`buyer_name`) reste affiché sous chaque contrat et dans les exports. Filtres `?organisme=` : la clé ; un ancien lien avec un nom SEAO est converti vers son organisme.
+- Fournisseurs : clé `NAME:` + nom normalisé (casse, accents, ponctuation) ; les contrats publiés sans NEQ mais rattachés à un NEQ par le nom (`match_method` autre que `neq`) portent la mention discrète « rattaché par nom » avec une infobulle sur la règle. Les anciens slugs `nom-…-2` (graphies séparées) n'existent plus.

@@ -1,20 +1,33 @@
 ---
-// Public buyer page (ministry, agency, city), keyed by name until SEAO buyers get a stable id.
-// Same order as the organisation page: 3 big figures, then detail.
+// Public buyer page (ministry, agency, city): one page per buyer organisation (dim_organisation, step 3.3), its
+// buying units and SEAO spellings grouped under it. Same order as the organisation page: 3 big figures, then detail.
+// An organisation that also supplies (Hydro-Québec) gets its supplier role on this page too (#fournisseur).
 import Base from "../../layouts/Base.astro";
 import Info from "../../components/Info.astro";
+import Redirect from "../../components/Redirect.astro";
 import YearBars from "../../components/YearBars.astro";
-import { buyers, buyerSlug, contractsOfBuyer, mandatesTargeting, mandatesOf, lobbyingBefore, organisationHref, freshness, type PublicBuyer, type Contract } from "../../lib/data";
-import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong } from "../../lib/format";
+import Identity from "../../components/Identity.astro";
+import SupplierRole from "../../components/SupplierRole.astro";
+import { buyers, buyerSlug, buyerHref, buyerAliasSlugs, contractsOfBuyer, mandatesTargeting, mandatesOf, lobbyingBefore, organisationHref, organisationOf, freshness, type PublicBuyer, type Contract } from "../../lib/data";
+import { formatMoney, formatMoneyShort, formatInt, formatPct, formatDate, formatDateLong, matchTip } from "../../lib/format";
 import { contractsUrl, rankingsUrl } from "../../lib/urls";
 
 export function getStaticPaths() {
-  return buyers.map((buyer) => ({ params: { slug: buyerSlug(buyer.buyer_name) }, props: { buyer } }));
+  return [
+    ...buyers.map((buyer) => ({ params: { slug: buyerSlug(buyer.organisation_key) }, props: { buyer, redirect: null } })),
+    // old URLs, one per SEAO spelling before buyers were resolved
+    ...buyerAliasSlugs.map(({ slug, key }) => ({ params: { slug }, props: { buyer: null, redirect: buyerHref(key) } })),
+  ];
 }
 
-const { buyer } = Astro.props as { buyer: PublicBuyer };
-const contracts = contractsOfBuyer(buyer.buyer_name);
-const mandates = mandatesTargeting(buyer.buyer_name);
+const { buyer: maybeBuyer, redirect } = Astro.props as { buyer: PublicBuyer | null; redirect: string | null };
+const buyer = (maybeBuyer ?? buyers[0]) as PublicBuyer;
+const key = buyer.organisation_key;
+const supplier = organisationOf(key);
+const UNITS_SHOWN = 5;
+const hasUnits = buyer.units.length > 1;
+const contracts = contractsOfBuyer(key);
+const mandates = mandatesTargeting(key);
 const directShare = buyer.known_method_count ? buyer.direct_award_count / buyer.known_method_count : null;
 const probableCount = mandates.filter((m) => m.link_method === "name").length;
 const seaoSource = `SEAO, données au ${formatDateLong(freshness.seao)}`;
@@ -26,19 +39,38 @@ const recentContracts = contracts.map((c) => {
   return { c, confirmed, probable: before.length - confirmed };
 });
 const lobbiedCount = recentContracts.filter((r) => r.confirmed + r.probable > 0).length;
-const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_name, lobbying: "any" })}`;
+const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: key, lobbying: "any" })}`;
 ---
 
-<Base title={`${buyer.buyer_name} : contrats et lobbying`} description={`Contrats accordés et lobbying reçu par ${buyer.buyer_name}.`}>
+{redirect ? <Redirect to={redirect} /> : (
+<Base title={`${buyer.name} : contrats et lobbying`} description={`Contrats accordés et lobbying reçu par ${buyer.name}.`}>
   <header class="head">
     <p class="small muted"><a href="/">Recherche</a> / Organisme public</p>
-    <h1>{buyer.buyer_name}</h1>
-    <p class="muted">{buyer.is_municipal ? "Organisme municipal" : "Organisme public"} · {formatInt(buyer.supplier_count)} fournisseurs différents</p>
+    <h1>{buyer.name}</h1>
+    <p class="muted">
+      {buyer.is_municipal ? "Organisme municipal" : "Organisme public"}
+      {buyer.neq && <> · NEQ {buyer.neq}<Info tip="Numéro d'entreprise du Québec. Les organismes publics en ont un au Registre des entreprises, même sans y être immatriculés." /></>}
+      {" "}· {formatInt(buyer.supplier_count)} fournisseurs différents
+      {supplier && <> · <a href="#fournisseur" class="badge">Aussi fournisseur</a></>}
+    </p>
+    {hasUnits && (
+      <details class="units small">
+        <summary>Publié au SEAO sous {formatInt(buyer.units.length)} noms (unités d'achat, graphies)<Info tip="Au SEAO, chaque direction, arrondissement ou service publie sous son propre nom. Ils sont réunis ici sous l'organisme dont ils relèvent. Le nom de l'unité reste affiché sous chaque contrat." /></summary>
+        <table>
+          <thead><tr><th>Nom au SEAO</th><th class="num">Contrats</th><th class="num">Montant</th></tr></thead>
+          <tbody>
+            {buyer.units.map((u) => (
+              <tr><td>{u.name}</td><td class="num">{formatInt(u.contract_count)}</td><td class="num money">{formatMoney(u.total_amount)}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </details>
+    )}
   </header>
 
   <section class="figures" aria-label="En bref">
     <div class="figure">
-      <span class="fig-label">Contrats accordés<Info tip="Nombre d'adjudications publiées au SEAO par cet organisme (toutes ses unités d'achat portant ce nom)." /></span>
+      <span class="fig-label">Contrats accordés<Info tip="Nombre d'adjudications publiées au SEAO par cet organisme, toutes ses unités d'achat et graphies réunies." /></span>
       <span class="fig-value">{formatInt(buyer.contract_count)}</span>
       <span class="source">{formatDate(buyer.first_award_utc)} au {formatDate(buyer.last_award_utc)}</span>
     </div>
@@ -74,14 +106,14 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
               <td class="num">{formatInt(s.contract_count)}</td>
               <td class="num">{formatInt(s.direct_award_count)}</td>
               <td class="num money">{formatMoney(s.total_amount)}</td>
-              <td class="nowrap"><a href={contractsUrl({ supplier: s.organisation_key, buyer: buyer.buyer_name })}>Voir les contrats</a></td>
+              <td class="nowrap"><a href={contractsUrl({ supplier: s.organisation_key, buyer: key })}>Voir les contrats</a></td>
             </tr>
           );
         })}
       </tbody>
     </table>
   </div>
-  <p class="small"><a href={rankingsUrl({ view: "supplier", buyer: buyer.buyer_name })}>Classement complet de ses fournisseurs</a></p>
+  <p class="small"><a href={rankingsUrl({ view: "supplier", buyer: key })}>Classement complet de ses fournisseurs</a></p>
   <p class="source">Source : {seaoSource}, tous les contrats de l'organisme.</p>
 
   <h2 id="lobbying">Lobbying reçu</h2>
@@ -98,12 +130,12 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
           <thead><tr><th>Début</th><th>Client</th><th>Lobbyiste</th><th>Objet</th></tr></thead>
           <tbody>
             {mandates.map((m) => {
-              const href = organisationHref(m.organisation_key);
+              const href = organisationHref(m.organisation_key, "lobbying");
               return (
                 <tr>
                   <td class="nowrap">{formatDate(m.from_date)}</td>
                   <td>
-                    {href ? <a href={`${href}#lobbying`}>{m.client_name}</a> : m.client_name}
+                    {href ? <a href={href}>{m.client_name}</a> : m.client_name}
                     {m.link_method === "name" && <> <span class="badge probable">lien probable</span><Info tip="Mandat relié à ce client par ressemblance de nom, sans NEQ commun : non confirmé." /></>}
                   </td>
                   <td>{m.lobbyist_name}{m.firm_name && <span class="small muted"> · {m.firm_name}</span>}</td>
@@ -121,7 +153,7 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
   <h2>Contrats récents</h2>
   <p class="small muted">
     {formatInt(contracts.length)} contrats les plus récents sur {formatInt(buyer.contract_count)}.{" "}
-    <a href={contractsUrl({ buyer: buyer.buyer_name })}>Filtrer dans la liste des contrats</a>
+    <a href={contractsUrl({ buyer: key })}>Filtrer dans la liste des contrats</a>
   </p>
   {lobbiedCount > 0 && (
     <p class="small">
@@ -140,20 +172,28 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
       <tbody>
         {recentContracts.map(({ c, confirmed, probable }) => {
           const href = organisationHref(c.organisation_key);
+          const lobbyHref = organisationHref(c.organisation_key, "lobbying");
+          const tip = matchTip(c.match_method);
           return (
             <tr>
               <td class="nowrap">{formatDate(c.award_date_utc)}</td>
-              <td>{href ? <a href={href}>{c.supplier_name}</a> : c.supplier_name}</td>
-              <td>{c.seao_url ? <a href={c.seao_url} rel="noopener">{c.tender_title ?? "Sans titre"}</a> : c.tender_title}</td>
+              <td>
+                {href ? <a href={href}>{c.supplier_name}</a> : c.supplier_name}
+                {tip && <><br /><span class="small muted nowrap">rattaché par nom<Info tip={tip} /></span></>}
+              </td>
+              <td>
+                {c.seao_url ? <a href={c.seao_url} rel="noopener">{c.tender_title ?? "Sans titre"}</a> : c.tender_title}
+                {hasUnits && c.buyer_name !== buyer.name && <><br /><span class="small muted">{c.buyer_name}</span></>}
+              </td>
               <td class="num"><span class="money">{formatMoney(c.amount)}</span>{c.is_amount_outlier && <><br /><span class="badge check">à vérifier</span></>}</td>
               <td>{c.is_direct_award == null ? "—" : c.is_direct_award ? "Oui" : "Non"}</td>
               {lobbiedCount > 0 && (
                 <td class="lobby-cell">
-                  {confirmed > 0 && (href
-                    ? <a href={`${href}#lobbying`} class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</a>
+                  {confirmed > 0 && (lobbyHref
+                    ? <a href={lobbyHref} class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</a>
                     : <span class="badge">{confirmed} mandat{confirmed > 1 ? "s" : ""}</span>)}
-                  {probable > 0 && (href
-                    ? <a href={`${href}#lobbying`} class="badge probable">{probable} probable{probable > 1 ? "s" : ""}</a>
+                  {probable > 0 && (lobbyHref
+                    ? <a href={lobbyHref} class="badge probable">{probable} probable{probable > 1 ? "s" : ""}</a>
                     : <span class="badge probable">{probable} probable{probable > 1 ? "s" : ""}</span>)}
                   {confirmed + probable === 0 && <span class="muted">Aucun</span>}
                 </td>
@@ -165,7 +205,23 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
     </table>
   </div>
   <p class="source">Source : {seaoSource}.</p>
+
+  {supplier && (
+    <section id="fournisseur" class="role">
+      <h2>Comme fournisseur</h2>
+      <p class="muted">{buyer.name} obtient aussi des contrats publics d'autres organismes (fiche fournisseur : {supplier.name}).</p>
+      <SupplierRole org={supplier} nested />
+    </section>
+  )}
+
+  {buyer.neq && (
+    <>
+      <h2>Identité</h2>
+      <Identity id={supplier ?? buyer} />
+    </>
+  )}
 </Base>
+)}
 
 <style>
   .head { margin-top: 32px; }
@@ -173,4 +229,9 @@ const lobbiedUrl = `/contrats?${new URLSearchParams({ organisme: buyer.buyer_nam
   .table-scroll { max-height: 70vh; }
   .lobby-cell { white-space: nowrap; }
   .lobby-cell .badge { text-decoration: none; margin-right: 4px; }
+  .head .badge { text-decoration: none; }
+  .units { margin-top: 8px; }
+  .units summary { color: var(--brand); font-weight: 500; }
+  .units table { margin-top: 8px; }
+  .role { margin-top: 56px; padding-top: 8px; border-top: 3px solid var(--brand); }
 </style>

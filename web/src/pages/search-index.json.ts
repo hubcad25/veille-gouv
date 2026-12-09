@@ -1,10 +1,11 @@
-// Small index for the client-side search: organisations (name, other names, NEQ) and public buyers.
-import { organisations, organisationSlug, buyers, buyerSlug } from "../lib/data";
+// Small index for the client-side search: organisations (name, other names, NEQ) and buyer organisations
+// (name, SEAO units and spellings, NEQ). An organisation that buys and supplies is in both groups, same page.
+import { organisations, organisationHref, buyers, buyerHref } from "../lib/data";
 
 export function GET() {
   const orgs = organisations.map((o) => ({
     kind: "org",
-    href: `/organisation/${organisationSlug(o.organisation_key)}`,
+    href: organisationHref(o.organisation_key),
     name: o.name,
     other: [...new Set([o.seao_name, o.req_legal_name, ...o.other_names.map((n) => n.name)])].filter(
       (n): n is string => !!n && n !== o.name,
@@ -18,12 +19,12 @@ export function GET() {
   }));
   const publicBuyers = buyers.map((b) => ({
     kind: "buyer",
-    href: `/organisme/${buyerSlug(b.buyer_name)}`,
-    name: b.buyer_name,
-    other: [],
-    meta: b.is_municipal ? "Organisme municipal" : "Organisme public",
-    hasNeq: false,
-    keys: "",
+    href: buyerHref(b.organisation_key),
+    name: b.name,
+    other: [...new Set([b.req_legal_name, ...b.units.map((u) => u.name)])].filter((n): n is string => !!n && n !== b.name),
+    meta: [b.is_municipal ? "Organisme municipal" : "Organisme public", b.neq && `NEQ ${b.neq}`].filter(Boolean).join(" · "),
+    hasNeq: !!b.neq,
+    keys: b.neq ?? "",
     n: b.contract_count,
     total: b.total_amount,
   }));

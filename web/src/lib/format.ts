@@ -49,3 +49,17 @@ export function isoDate(v: string | null | undefined): string {
   if (v.length === 10) return v;
   return toDate(v).toLocaleDateString("en-CA", { timeZone: TZ });
 }
+
+// Supplier awards published without NEQ (or under another spelling) and tied to an organisation by its name
+// (fct_contrat.match_method, step 3). Tooltip text; null when the NEQ was published or nothing was linked.
+const MATCH_TIPS: Record<string, string> = {
+  name_exact: "Publié au SEAO sans NEQ. Rattaché à cette organisation parce que le nom du fournisseur est exactement son nom légal au Registre des entreprises (seule entreprise à ce nom).",
+  name_tiebreak_status: "Publié au SEAO sans NEQ. Plusieurs entreprises portent ce nom ; rattaché à la seule qui l'a comme nom légal actuel et qui est immatriculée.",
+  name_tiebreak_postal: "Publié au SEAO sans NEQ. Plusieurs entreprises portent ce nom ; rattaché à la seule dont une adresse au Registre a le même code postal que le fournisseur.",
+  other_name_postal: "Publié au SEAO sans NEQ, sous un autre nom de l'entreprise (nom commercial, ancien nom). Rattaché parce que le code postal concorde avec le Registre.",
+  name_current_legal: "Publié au SEAO sans NEQ. Plusieurs NEQ portent ce nom ; rattaché au seul dont c'est le nom légal actuel (organisme public).",
+};
+
+export function matchTip(method: string | null | undefined): string | null {
+  return (method && MATCH_TIPS[method]) || null;
+}

@@ -1,0 +1,21 @@
+---
+// Static redirect page (old or secondary URL -> canonical page), for the static build.
+interface Props {
+  to: string;
+}
+const { to } = Astro.props;
+---
+
+<!doctype html>
+<html lang="fr">
+  <head>
+    <meta charset="utf-8" />
+    <meta http-equiv="refresh" content={`0; url=${to}`} />
+    <link rel="canonical" href={to} />
+    <meta name="robots" content="noindex" />
+    <title>Redirection</title>
+  </head>
+  <body>
+    <p>Cette page a déménagé : <a href={to}>{to}</a></p>
+  </body>
+</html>

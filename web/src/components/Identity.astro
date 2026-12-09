@@ -1,0 +1,80 @@
+---
+// Identity block from the Registre des entreprises, for an organisation (supplier) or a buyer organisation.
+import Info from "./Info.astro";
+import type { Identity } from "../lib/data";
+import { formatDate, formatDateLong } from "../lib/format";
+
+interface Props {
+  id: Identity;
+  seaoLocality?: string | null;
+}
+const { id, seaoLocality } = Astro.props;
+const address = [id.req_address_line1, id.req_address_line2, id.req_address_line3].filter(Boolean).join(", ");
+// Most recent first; long lists (Hydro-Québec, WSP: hundreds of names) are folded after the first 5.
+const NAMES_SHOWN = 5;
+const formerNames = id.other_names
+  .filter((n) => !n.is_current)
+  .sort((a, b) => (b.end_date ?? "").localeCompare(a.end_date ?? ""));
+const otherCurrentNames = id.other_names.filter((n) => n.is_current);
+---
+
+{!id.neq ? (
+  <p class="muted">Sans NEQ : fiche du Registre des entreprises non disponible.{seaoLocality && ` Adresse au SEAO : ${seaoLocality}.`}</p>
+) : id.is_in_req ? (
+  <dl class="identity">
+    <dt>Nom légal</dt><dd>{id.req_legal_name ?? "—"}</dd>
+    {otherCurrentNames.length > 0 && (
+      <>
+        <dt>Aussi connue sous<Info tip="Autres noms actuellement enregistrés au Registre des entreprises (noms commerciaux, versions dans une autre langue)." /></dt>
+        <dd>
+          {otherCurrentNames.slice(0, NAMES_SHOWN).map((n) => n.name).join(" · ")}
+          {otherCurrentNames.length > NAMES_SHOWN && (
+            <details class="more">
+              <summary>Voir les {otherCurrentNames.length - NAMES_SHOWN} autres</summary>
+              {otherCurrentNames.slice(NAMES_SHOWN).map((n) => n.name).join(" · ")}
+            </details>
+          )}
+        </dd>
+      </>
+    )}
+    {formerNames.length > 0 && (
+      <>
+        <dt>Anciens noms<Info tip="Noms que l'entreprise a déjà enregistrés au Registre des entreprises, avec leurs dates. Un ancien nom peut encore apparaître dans des contrats récents." /></dt>
+        <dd>
+          <ul class="plain">
+            {formerNames.slice(0, NAMES_SHOWN).map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
+          </ul>
+          {formerNames.length > NAMES_SHOWN && (
+            <details class="more">
+              <summary>Voir les {formerNames.length - NAMES_SHOWN} autres</summary>
+              <ul class="plain">
+                {formerNames.slice(NAMES_SHOWN).map((n) => <li>{n.name} <span class="small muted">({formatDate(n.start_date)} au {formatDate(n.end_date)})</span></li>)}
+              </ul>
+            </details>
+          )}
+        </dd>
+      </>
+    )}
+    <dt>Forme juridique</dt><dd>{id.req_legal_form ?? "—"}</dd>
+    <dt>Constitution</dt><dd>{formatDateLong(id.req_incorporation_date ?? id.req_registration_date)}</dd>
+    <dt>Activité</dt><dd>{id.req_activity ?? "—"}</dd>
+    <dt>Employés au Québec</dt><dd>{id.req_employees_range ?? "—"}</dd>
+    <dt>Adresse du domicile</dt><dd>{address || "—"}</dd>
+  </dl>
+) : (
+  <p class="muted">Ce NEQ est absent du dernier fichier du Registre des entreprises : fiche d'identité non disponible.</p>
+)}
+{id.neq && <p class="source">Source : Registre des entreprises, instantané du {formatDateLong(id.req_snapshot_date)}.</p>}
+
+<style>
+  .identity { display: grid; grid-template-columns: max-content 1fr; gap: 6px 24px; margin: 0 0 8px; }
+  .identity dt { color: var(--text-muted); }
+  .identity dd { margin: 0; }
+  @media (max-width: 640px) {
+    .identity { grid-template-columns: 1fr; gap: 0; }
+    .identity dd { margin-bottom: 8px; }
+  }
+  .plain { list-style: none; margin: 0; padding: 0; }
+  .more { margin-top: 4px; font-size: 0.9rem; }
+  .more summary { font-weight: 500; color: var(--brand); }
+</style>

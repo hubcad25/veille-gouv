@@ -83,8 +83,8 @@ import { formatDateLong } from "../lib/format";
     const groups = new Map<string, Agg>();
     for (const r of all) {
       if (!matches(r, f)) continue;
-      const key = mode === "supplier" ? r[3] : r[1];
-      const partner = mode === "supplier" ? r[1] : r[3];
+      const key = mode === "supplier" ? r[3] : r[11];
+      const partner = mode === "supplier" ? r[11] : r[3];
       let g = groups.get(key);
       if (!g) groups.set(key, (g = { key, name: mode === "supplier" ? r[2] : r[1], amount: 0, count: 0, known: 0, directN: 0, partners: new Map(), top: "", directShare: null, lobbyN: 0, lobbyProbableN: 0 }));
       g.amount += r[5] ?? 0;
@@ -97,12 +97,15 @@ import { formatDateLong } from "../lib/format";
       else if (r[10]) g.lobbyProbableN += 1;
       g.partners.set(partner, (g.partners.get(partner) ?? 0) + (r[5] ?? 0));
     }
-    // Supplier names: keep one display name per organisation (the most recent row wins, rows are sorted by date desc).
+    // Partner names: one display name per key (the most recent row wins, rows are sorted by date desc).
     const partnerNames = new Map<string, string>();
-    if (mode === "buyer") for (const r of all) if (!partnerNames.has(r[3])) partnerNames.set(r[3], r[2]);
+    for (const r of all) {
+      const [k, name] = mode === "buyer" ? [r[3], r[2]] : [r[11], r[1]];
+      if (!partnerNames.has(k)) partnerNames.set(k, name);
+    }
     ranked = [...groups.values()].map((g) => {
       const top = [...g.partners.entries()].sort((a, b) => b[1] - a[1])[0]?.[0] ?? "";
-      return { ...g, top: mode === "buyer" ? `${top}\u0000${partnerNames.get(top) ?? top}` : top, directShare: g.known ? g.directN / g.known : null };
+      return { ...g, top: `${top}\u0000${partnerNames.get(top) ?? top}`, directShare: g.known ? g.directN / g.known : null };
     });
     sort();
   }
@@ -115,10 +118,10 @@ import { formatDateLong } from "../lib/format";
   }
 
   function topCell(g: Agg) {
-    if (mode === "supplier") {
-      return `${buyerLink(g.top)} · <a href="${contractsUrl({ supplier: g.key, buyer: g.top })}">contrats</a>`;
-    }
     const [key, name] = g.top.split("\u0000");
+    if (mode === "supplier") {
+      return `${buyerLink(key, name)} · <a href="${contractsUrl({ supplier: g.key, buyer: key })}">contrats</a>`;
+    }
     return `${orgLink(key, name)} · <a href="${contractsUrl({ supplier: key, buyer: g.key })}">contrats</a>`;
   }
 
@@ -129,7 +132,7 @@ import { formatDateLong } from "../lib/format";
       .slice(page * PAGE, (page + 1) * PAGE)
       .map((g, i) => `<tr>
         <td class="num muted">${page * PAGE + i + 1}</td>
-        <td>${mode === "supplier" ? `${orgLink(g.key, g.name)}<br><span class="small muted">${/^\d{10}$/.test(g.key) ? `NEQ ${g.key}` : "sans NEQ"}</span>` : buyerLink(g.name)}</td>
+        <td>${mode === "supplier" ? `${orgLink(g.key, g.name)}<br><span class="small muted">${/^\d{10}$/.test(g.key) ? `NEQ ${g.key}` : "sans NEQ"}</span>` : `${buyerLink(g.key, g.name)}${/^\d{10}$/.test(g.key) ? `<br><span class="small muted">NEQ ${g.key}</span>` : ""}`}</td>
         <td class="num money">${formatMoney(g.amount)}</td>
         <td class="num"><a href="${contractsUrl(mode === "supplier" ? { supplier: g.key } : { buyer: g.key })}">${formatInt(g.count)}</a></td>
         <td class="num">${formatPct(g.directShare)}</td>
@@ -179,7 +182,7 @@ import { formatDateLong } from "../lib/format";
     downloadCsv(
       `classement_${mode === "supplier" ? "fournisseurs" : "organismes"}_veille-gouv.csv`,
       ["rang", mode === "supplier" ? "fournisseur" : "organisme_public", "neq", "montant_total", "contrats", "part_gre_a_gre", "contrats_apres_lobbying", "contrats_apres_lobbying_probable", mode === "supplier" ? "organismes_clients" : "fournisseurs"],
-      ranked.map((g, i) => [i + 1, g.name, mode === "supplier" && /^\d{10}$/.test(g.key) ? g.key : "", g.amount, g.count, g.directShare == null ? "" : g.directShare.toFixed(3), g.lobbyN, g.lobbyProbableN, g.partners.size]),
+      ranked.map((g, i) => [i + 1, g.name, /^\d{10}$/.test(g.key) ? g.key : "", g.amount, g.count, g.directShare == null ? "" : g.directShare.toFixed(3), g.lobbyN, g.lobbyProbableN, g.partners.size]),
     ),
   );
 </script>

@@ -6,7 +6,9 @@ import mandatesJson from "../data/mandates.json";
 import buyersJson from "../data/buyers.json";
 import buyerContractsJson from "../data/buyer_contracts.json";
 
+// Top buyer of a supplier: a buyer organisation (fct_contrat.buyer_organisation_key).
 export interface Buyer {
+  buyer_organisation_key: string;
   buyer_name: string;
   contract_count: number;
   total_amount: number | null;
@@ -41,7 +43,13 @@ export interface Organisation {
   req_address_line2: string | null;
   req_address_line3: string | null;
   req_snapshot_date: string | null;
+  seao_key_count: number;
+  is_seao_buyer: boolean;
+  seao_buyer_name: string | null;
+  seao_buyer_award_count: number | null;
+  seao_buyer_amount: number | null;
   contract_count: number;
+  name_linked_count: number;
   total_amount: number | null;
   direct_award_amount: number | null;
   direct_award_count: number;
@@ -55,11 +63,19 @@ export interface Organisation {
   other_names: OtherName[];
 }
 
+// How a supplier award was tied to its organisation (fct_contrat.match_method, step 3).
+export type MatchMethod =
+  | "neq" | "name_exact" | "name_tiebreak_status" | "name_tiebreak_postal" | "other_name_postal"
+  | "name_current_legal" | "unmatched";
+
 export interface Contract {
   contract_key: string;
   ocid: string;
   organisation_key: string;
+  match_method: MatchMethod;
   supplier_name: string;
+  buyer_organisation_key: string;
+  buyer_org_name: string;
   buyer_name: string;
   buyer_is_municipal: boolean | null;
   tender_title: string | null;
@@ -87,6 +103,7 @@ export interface Mandate {
   lobbyist_name: string;
   firm_name: string | null;
   mandate_type: string;
+  institution_keys: string[];
   institutions: string[];
   subject: string;
   from_date: string;
@@ -112,8 +129,29 @@ export interface BuyerSupplier {
   direct_award_count: number;
 }
 
-export interface PublicBuyer {
-  buyer_name: string;
+// Buying unit or spelling as published in SEAO (fct_contrat.buyer_name), grouped under its organisation.
+export interface BuyerUnit {
+  name: string;
+  contract_count: number;
+  total_amount: number | null;
+}
+
+// Identity fields shared by organisations and buyers (Registre des entreprises).
+export type Identity = Pick<
+  Organisation,
+  | "neq" | "is_in_req" | "req_legal_name" | "req_status" | "req_is_active" | "req_registration_date"
+  | "req_incorporation_date" | "req_legal_form" | "req_employees_range" | "req_activity" | "req_address_line1"
+  | "req_address_line2" | "req_address_line3" | "req_snapshot_date" | "other_names"
+>;
+
+// Public buyer = buyer organisation (dim_organisation, is_seao_buyer), same key space as suppliers.
+export interface PublicBuyer extends Identity {
+  organisation_key: string;
+  name: string;
+  is_seao_supplier: boolean;
+  seao_buyer_name_count: number;
+  seao_buyer_id_count: number;
+  units: BuyerUnit[];
   is_municipal: boolean | null;
   contract_count: number;
   total_amount: number | null;
@@ -131,7 +169,8 @@ export interface PublicBuyer {
 
 export type BuyerContract = Pick<
   Contract,
-  | "contract_key" | "ocid" | "organisation_key" | "supplier_name" | "buyer_name" | "tender_title"
+  | "contract_key" | "ocid" | "organisation_key" | "match_method" | "supplier_name" | "buyer_organisation_key"
+  | "buyer_org_name" | "buyer_name" | "tender_title"
   | "main_procurement_category" | "is_direct_award" | "amount" | "amendment_count" | "is_amount_outlier"
   | "award_date_utc" | "seao_url"
 > & { supplier_neq: string | null };
@@ -159,7 +198,7 @@ export function lobbyingBefore(contract: Contract, orgMandates: Mandate[]): Mand
   const twoYearsBefore = `${Number(award.slice(0, 4)) - 2}${award.slice(4)}`;
   return orgMandates.filter(
     (m) =>
-      m.institutions.includes(contract.buyer_name) &&
+      m.institution_keys.includes(contract.buyer_organisation_key) &&
       m.from_date <= award &&
       m.from_date >= twoYearsBefore,
   );
@@ -174,9 +213,6 @@ export const freshness = {
   req: organisations.find((o) => o.req_snapshot_date)?.req_snapshot_date ?? null,
 };
 
-// Buyers have no stable id in SEAO: the URL slug is derived from the name. Names that differ only by case or
-// accents (same buyer typed twice, e.g. "Ministère des Transports et de la Mobilité durable" / "mobilité")
-// get a numbered slug until buyers are resolved in dbt.
 function slugify(name: string): string {
   return name
     .normalize("NFD")
@@ -188,9 +224,8 @@ function slugify(name: string): string {
 }
 
 // key -> unique slug; a key whose slug is taken gets "-2", "-3"...
-function uniqueSlugs(keys: string[], toSlug: (key: string) => string): Map<string, string> {
+function uniqueSlugs(keys: string[], toSlug: (key: string) => string, used = new Set<string>()): Map<string, string> {
   const out = new Map<string, string>();
-  const used = new Set<string>();
   for (const key of keys) {
     const base = toSlug(key);
     let slug = base;
@@ -201,14 +236,37 @@ function uniqueSlugs(keys: string[], toSlug: (key: string) => string): Map<strin
   return out;
 }
 
-const slugByBuyer = uniqueSlugs(buyers.map((b) => b.buyer_name), slugify);
+// Buyer URL: /organisme/<slug of the organisation name>, largest buyers first (buyers.json is sorted by amount).
+const buyerByKey = new Map(buyers.map((b) => [b.organisation_key, b]));
+const usedBuyerSlugs = new Set<string>();
+const slugByBuyer = uniqueSlugs(buyers.map((b) => b.organisation_key), (key) => slugify(buyerByKey.get(key)!.name), usedBuyerSlugs);
 
-export function buyerSlug(name: string): string {
-  return slugByBuyer.get(name) ?? slugify(name);
+// Old buyer URLs (before step 3.3, one page per SEAO spelling): each unit or spelling gets its slug, numbered the
+// same way (the second "Mobilité durable" spelling was "-2"), and redirects to its organisation.
+export const buyerAliasSlugs: { slug: string; key: string }[] = [
+  ...uniqueSlugs(
+    buyers.flatMap((b) => b.units.map((u) => `${b.organisation_key}\u0000${u.name}`)),
+    (k) => slugify(k.split("\u0000")[1]),
+    new Set(),
+  ),
+]
+  .filter(([, slug]) => !usedBuyerSlugs.has(slug))
+  .filter(([, slug], i, all) => all.findIndex(([, s]) => s === slug) === i)
+  .map(([k, slug]) => ({ slug, key: k.split("\u0000")[0] }));
+
+export function buyerOf(key: string): PublicBuyer | undefined {
+  return buyerByKey.get(key);
 }
 
-// Organisation URL: the NEQ, else "nom-" + the name (NAME: keys, no NEQ until step 3 resolves them).
-// Names that differ only by punctuation ("Microsoft Corporation" / "Microsoft Corporation,") get a numbered slug.
+export function buyerSlug(key: string): string {
+  return slugByBuyer.get(key)!;
+}
+
+export function buyerHref(key: string | null | undefined): string | null {
+  return key && slugByBuyer.has(key) ? `/organisme/${slugByBuyer.get(key)}` : null;
+}
+
+// Organisation URL: the NEQ, else "nom-" + the normalized name (NAME: key).
 // Largest organisations first, so they keep the plain slug.
 const orgSlugs = uniqueSlugs(
   [...organisations].sort((a, b) => b.contract_count - a.contract_count).map((o) => o.organisation_key),
@@ -219,24 +277,34 @@ export function organisationSlug(key: string): string {
   return orgSlugs.get(key)!;
 }
 
-// Link targets, only for pages that exist in the sample.
-export function buyerHref(name: string): string | null {
-  return slugByBuyer.has(name) ? `/organisme/${slugByBuyer.get(name)}` : null;
+// An organisation that buys and supplies (Hydro-Québec) has one page, the buyer page, with a supplier section:
+// its /organisation/<NEQ> URL redirects there.
+export function isAlsoBuyerPage(key: string): boolean {
+  return orgSlugs.has(key) && slugByBuyer.has(key);
 }
 
-// Plain key -> slug maps, for client-side scripts.
-export const organisationSlugs = Object.fromEntries(orgSlugs);
-export const buyerSlugs = Object.fromEntries(slugByBuyer);
-
-export function organisationHref(key: string | null | undefined): string | null {
-  return key && orgSlugs.has(key) ? `/organisation/${orgSlugs.get(key)}` : null;
+// Link to an organisation as supplier; section "lobbying" for its mandates.
+export function organisationHref(key: string | null | undefined, section?: "lobbying"): string | null {
+  if (!key || !orgSlugs.has(key)) return null;
+  if (slugByBuyer.has(key)) return `${buyerHref(key)}#${section ? "fournisseur-lobbying" : "fournisseur"}`;
+  return `/organisation/${orgSlugs.get(key)}${section ? "#lobbying" : ""}`;
 }
 
-export function contractsOfBuyer(name: string): BuyerContract[] {
-  return buyerContracts[name] ?? [];
+// key -> href maps, for client-side scripts.
+export const organisationLinks = Object.fromEntries([...orgSlugs.keys()].map((k) => [k, organisationHref(k)!]));
+export const buyerLinks = Object.fromEntries([...slugByBuyer.keys()].map((k) => [k, buyerHref(k)!]));
+
+export function contractsOfBuyer(key: string): BuyerContract[] {
+  return buyerContracts[key] ?? [];
 }
 
-// Lobbying mandates that name this buyer among the targeted institutions.
-export function mandatesTargeting(name: string): Mandate[] {
-  return mandates.filter((m) => m.institutions.includes(name)).sort((a, b) => b.from_date.localeCompare(a.from_date));
+// Lobbying mandates that name this buyer organisation among the targeted institutions.
+export function mandatesTargeting(key: string): Mandate[] {
+  return mandates.filter((m) => m.institution_keys.includes(key)).sort((a, b) => b.from_date.localeCompare(a.from_date));
+}
+
+const organisationByKey = new Map(organisations.map((o) => [o.organisation_key, o]));
+
+export function organisationOf(key: string): Organisation | undefined {
+  return organisationByKey.get(key);
 }

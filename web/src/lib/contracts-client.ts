@@ -1,7 +1,8 @@
 // Client side: compact contract rows (contracts-index.json) and the shared filter bar (ContractFilters.astro).
-// [date, buyer, supplier, organisation_key, title, amount, direct (1/0/null), SEAO URL, amount to check (1/0),
-//  lobbying mandates before (confirmed), lobbying mandates before (probable)]
-export type Row = [string, string, string, string, string, number | null, 0 | 1 | null, string, 0 | 1, number, number];
+// [date, buyer organisation name, supplier, organisation_key, title, amount, direct (1/0/null), SEAO URL,
+//  amount to check (1/0), lobbying mandates before (confirmed), lobbying mandates before (probable),
+//  buyer_organisation_key, buying unit as published in SEAO, supplier linked by name (1/0)]
+export type Row = [string, string, string, string, string, number | null, 0 | 1 | null, string, 0 | 1, number, number, string, string, 0 | 1];
 
 export interface Filters {
   terms: string[];
@@ -16,6 +17,7 @@ export interface Filters {
   suppliers: Set<string>;
 }
 
+// key -> page href (organisation_key, buyer_organisation_key)
 export interface Links {
   orgs: Record<string, string>;
   buyers: Record<string, string>;
@@ -67,23 +69,31 @@ export function matches(r: Row, f: Filters): boolean {
   if (f.lobby === "confirmed" && !r[9]) return false;
   if (f.lobby === "any" && !r[9] && !r[10]) return false;
   if (f.lobby === "none" && (r[9] || r[10])) return false;
-  if (f.buyers.size && !f.buyers.has(r[1])) return false;
+  if (f.buyers.size && !f.buyers.has(r[11])) return false;
   if (f.suppliers.size && !f.suppliers.has(r[3])) return false;
   if (f.terms.length) {
-    const hay = norm(`${r[1]} ${r[2]} ${r[4]}`);
+    const hay = norm(`${r[1]} ${r[12]} ${r[2]} ${r[4]}`);
     if (!f.terms.every((t) => hay.includes(t))) return false;
   }
   return true;
 }
 
 export function orgLink(key: string, name: string): string {
-  const slug = links.orgs[key];
-  return slug ? `<a href="/organisation/${slug}">${esc(name)}</a>` : esc(name);
+  const href = links.orgs[key];
+  return href ? `<a href="${esc(href)}">${esc(name)}</a>` : esc(name);
 }
 
-export function buyerLink(name: string): string {
-  const slug = links.buyers[name];
-  return slug ? `<a href="/organisme/${slug}">${esc(name)}</a>` : esc(name);
+export function buyerLink(key: string, name: string): string {
+  const href = links.buyers[key];
+  return href ? `<a href="${esc(href)}">${esc(name)}</a>` : esc(name);
+}
+
+// Supplier award tied to its organisation by name (no NEQ published): discreet marker with a tooltip.
+export const NAME_LINK_TIP =
+  "Publié au SEAO sans NEQ. Rattaché à ce fournisseur par son nom au Registre des entreprises (nom légal exact, ou départagé par le statut ou le code postal).";
+
+export function nameLinkMark(r: Row): string {
+  return r[13] ? `<br><span class="small muted nowrap">rattaché par nom<span class="info" tabindex="0" role="note" aria-label="${esc(NAME_LINK_TIP)}" data-tip="${esc(NAME_LINK_TIP)}">i</span></span>` : "";
 }
 
 export function downloadCsv(filename: string, head: string[], rows: unknown[][]) {
@@ -120,10 +130,18 @@ export const chips: Record<ChipKind, Map<string, string>> = { buyer: new Map(), 
 
 export function initChips(form: HTMLFormElement, rows: Row[], onChange: () => void) {
   const options: Record<ChipKind, Map<string, { label: string; n: number; key: string }>> = { buyer: new Map(), supplier: new Map() };
+  // Buyers: one option per buyer organisation; its units and spellings are searchable too ("arrondissement", "MTQ").
+  // Old links (?organisme=<SEAO name>, before step 3.3) are mapped to the organisation through unitToKey.
+  const unitToKey = new Map<string, string>();
   for (const r of rows) {
-    const b = options.buyer.get(r[1]) ?? { label: r[1], n: 0, key: norm(r[1]) };
+    const b = options.buyer.get(r[11]) ?? { label: r[1], n: 0, key: norm(r[1]) };
     b.n += 1;
-    options.buyer.set(r[1], b);
+    if (!unitToKey.has(r[12])) {
+      unitToKey.set(r[12], r[11]);
+      if (r[12] !== r[1]) b.key += ` ${norm(r[12])}`;
+    }
+    unitToKey.set(r[1], r[11]);
+    options.buyer.set(r[11], b);
     const s = options.supplier.get(r[3]) ?? { label: r[2], n: 0, key: norm(`${r[2]} ${r[3]}`) };
     s.n += 1;
     options.supplier.set(r[3], s);
@@ -146,7 +164,8 @@ export function initChips(form: HTMLFormElement, rows: Row[], onChange: () => vo
     let active = 0;
     let shown: string[] = [];
 
-    for (const v of params.getAll(PARAM[kind])) {
+    for (const p of params.getAll(PARAM[kind])) {
+      const v = kind === "buyer" && !options.buyer.has(p) ? unitToKey.get(p) ?? p : p;
       const o = options[kind].get(v);
       if (o) chips[kind].set(v, o.label);
     }
