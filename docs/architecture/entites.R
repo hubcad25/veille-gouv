@@ -46,11 +46,11 @@ nodes <- tribble(
   "s_k",  6.8,   12.9,  3.2, 1.0,  "GROUPEMENT MOBILITE",       "INTER RIVESS",                                 "white",   "#334155", FALSE,
   "s_r",  10.9,  12.9,  3.4, 1.5,  "④ aucune clé égale",        "Jaro-Winkler 0,99 :\nautre nom du NEQ\n+ même code postal", "white", "#334155", TRUE,
   "s_a",  15.3,  13.5, 3.8, 2.0,  "Stantec",                   "1170241336\n1 519 adj. · 458,7 M$\n2 fiches → 1",            "white",   "#334155", TRUE,
-  # ⑤ NAME: records merged with each other (3.2e): typo, same postal code, survivor = most awards
+  # ⑤ NAME: records merged with each other (3.2e): typo, same postal code, survivor = most awards, never persons
   "m_n1", 2.4,  15.9,  3.8, 1.0,  "NAME:CANADIAN RESEARCH",    "KNOWLEDGE NE TWORK\n9 adj. · 432,1 M$",        "white",   "#334155", FALSE,
   "m_n2", 2.4,  17.1,  3.8, 1.0,  "NAME:CANADIAN RESEARCH",    "KNOWLEDGE NETWORK\n58 adj. · 36,9 M$",         "white",   "#334155", FALSE,
   "m_k",  6.8,  15.9,  3.2, 1.0,  "CANADIAN RESEARCH",         "KNOWLEDGE NE TWORK",                           "white",   "#334155", FALSE,
-  "m_r",  10.9, 15.9,  3.4, 1.8,  "⑤ aucun NEQ",               "autre fiche NAME:\nmême code postal\nJaro-Winkler 0,99\n→ la plus d'adj.", "white", "#334155", FALSE,
+  "m_r",  10.9, 15.9,  3.4, 2.1,  "⑤ aucun NEQ",               "autre fiche NAME:\nmême code postal\nJaro-Winkler 0,99\npersonnes exclues\n→ la plus d'adj.", "white", "#334155", FALSE,
   "m_a",  15.3, 16.5,  3.8, 2.3,  "Canadian Research",         "Knowledge Network (NAME:)\n68 adj. · 469,1 M$\n3 fiches → 1", "white", "#334155", FALSE,
   # ⑥ no link: many close names, nothing confirms
   "r_n",  2.4,  18.9,  3.8, 1.0,  "NAME:RÉSIDENCE MARIE",      "VEILLEUX · 3 adj. · 8,7 M$",                   "white",   "#334155", FALSE,

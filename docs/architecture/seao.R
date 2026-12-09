@@ -13,7 +13,7 @@ zones <- tribble(
   "raw",       "RAW",                       "tel que reçu · étape 1 (fait)", 7.7, 11.5, 0.4,   7.6,   "#dcfce7", "#16a34a", FALSE,
   "staging",   "STAGING",                   "vues · dbt_build.yml",                12.1,  15.9,  0.4,   7.98,   "#eff6ff", "#3b82f6", FALSE,
   "mon",       "Surveillance",              "MARTS · vue SQL (hors dbt)",        12.1,  15.9,  8.05, 10.2,   "#fdf2f8", "#db2777", FALSE,
-  "int",       "Résolution",                "tables dans STAGING",              16.2,  20.6,  4.95,   7.35,  "#eef2ff", "#6366f1", FALSE,
+  "int",       "Résolution",                NA,                                  16.2,  20.6,  4.8,    7.35,  "#eef2ff", "#6366f1", FALSE,
   "intb",      "Résolution des acheteurs",  NA,                                  16.2,  20.6,  0.4,   2.85,   "#eef2ff", "#6366f1", FALSE,
   "marts",     "MARTS",                     "tables · dbt_build.yml",     21.3,  24.1,  1.15,   7.4,   "#fff7ed", "#ea580c", FALSE
 )
@@ -34,6 +34,7 @@ nodes <- tribble(
   "adj",      14.15, 4.75, 3.3, 1.0, "stg_seao__adjudications",  "1 ligne = 1 adjudication\nfournisseur → NEQ", "white",   "#334155", FALSE,
   "fourn",    14.15, 6.3,  3.3, 1.0, "stg_seao__fournisseurs",   "1 ligne = 1 fournisseur\nparties + adjugés",  "white",   "#334155", FALSE,
   "autres",   14.15, 7.4,  3.3, 0.8, "stg_req__*, int_req__*",   "noms, codes postaux (REQ)",                     "white",   "#94a3b8", FALSE,
+  "persons",  18.4, 5.55, 4.2, 0.55, "int_seao__person_names",   NA, "white", "#334155", FALSE,
   "match",    18.4, 6.6,  4.2, 1.0,  "int_organisation__name_matches", "clé SEAO → organisation\nNEQ, nom, code postal", "white", "#334155", FALSE,
   "health",   14.0, 9.4,  3.4, 1.1,  "SOURCE_HEALTH  (vue)",     "santé de chaque source\ncadence, retard, volumes", "white", "#334155", FALSE,
   "fct",      22.7, 3.2,  2.7, 1.1,  "fct_contrat",              "1 ligne = 1 adjudication\nqui, combien, gré à gré", "white", "#334155", FALSE,
@@ -60,6 +61,8 @@ edges <- list(
   list(from = "contrats", to = "fct",      path = elbow(R("contrats"), L("fct", -0.35), 20.7)),
   list(from = "adj",      to = "fct",      path = elbow(R("adj"), L("fct", 0.05), 20.85)),
   list(from = "fourn",    to = "match",    path = list(R("fourn"), L("match", -0.3))),
+  list(from = "fourn",    to = "persons",  path = elbow(R("fourn", -0.3), L("persons"), 16.1)),
+  list(from = "persons",  to = "match",    path = list(B("persons"), T("match"))),
   list(from = "autres",   to = "match",    path = elbow(R("autres", -0.2), L("match", 0.2), 16.0), col = "#94a3b8"),
   list(from = "match",    to = "fct",      path = elbow(R("match", -0.3), L("fct", 0.4), 21.0)),
   list(from = "match",    to = "dim",      path = list(R("match"), L("dim", 0.3))),

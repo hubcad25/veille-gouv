@@ -72,3 +72,19 @@ models:
           - accepted_values:
               arguments:
                 values: ['seed_neq', 'name_exact', 'name_current_legal', 'supplier_resolution', 'name_merge', 'unmatched']
+
+  - name: int_seao__person_names
+    description: "1 normalized SEAO supplier name (suppliers without NEQ) that looks like a person: no company word and a title or profession, the \"LASTNAME, FIRSTNAME\" format, or 2 to 4 words starting with a known first name (3.2e fix). Table in STAGING, read by int_organisation__name_matches (persons are never merged by name_merge)."
+    columns:
+      - name: normalized_name
+        description: "normalize_name(seao_name), else upper(seao_name): same key as int_organisation__name_matches.normalized_name."
+        data_tests: [unique, not_null]
+      - name: person_rule
+        description: "First rule that matched among the spellings: title, comma, first_name."
+        data_tests:
+          - not_null
+          - accepted_values:
+              arguments:
+                values: ['title', 'comma', 'first_name']
+      - name: person_spelling_count
+        description: "SEAO spellings (supplier keys) of this name detected as a person."

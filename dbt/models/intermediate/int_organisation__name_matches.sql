@@ -26,8 +26,12 @@
 --     consortium -> member relation (step 4). A consortium's own legal name still matches.
 --   * 'name_merge' (3.2e): records left without NEQ by the rules above that are the same firm under another
 --     spelling (typo, suffix): a common SEAO postal code and JAROWINKLER_SIMILARITY >= 95 on the normalized names
---     (fuzzy join blocked by postal code). Consortiums and judges ("Honorable": every judge has the courthouse
---     address) are excluded. organisation_key = "NAME:" + the survivor's normalized name.
+--     (fuzzy join blocked by postal code). Consortiums, judges ("Honorable": every judge has the courthouse
+--     address) and persons are excluded: one letter apart at the same address proves nothing for a person
+--     (Michel / Michèle Girard); persons = int_seao__person_names. Pairs are also rejected when each name has
+--     a word of 4+ letters the other lacks (another unit of the same city) or when one name only adds a country
+--     (subsidiary: X / X Canada).
+--     organisation_key = "NAME:" + the survivor's normalized name.
 --     Survivor and no chaining: records are ranked by awards (desc), then normalized name (asc). A record is a hub
 --     when none of its pairs ranks higher; a record merges into its best-ranked pair that is a hub, else it stays
 --     on its own. Every merge is a direct pair with the survivor (A~B, B~C, A not~C with A on top: C stays alone).
@@ -230,13 +234,15 @@ merge_records as (
     from records as rec
     left join req_keys as k on k.normalized_name = rec.normalized_name
     left join resolved_records as r on r.normalized_name = rec.normalized_name
+    left join {{ ref('int_seao__person_names') }} as p on p.normalized_name = rec.normalized_name
     where not coalesce(k.req_neq_count = 1 and k.req_legal_neq_count = 1, false)
         and r.match_method is null
         and not rec.is_consortium
+        and p.normalized_name is null
         and not regexp_like(rec.normalized_name, '(.* )?HONORABLE( .*)?')
 ),
 
-merge_pairs as (
+merge_candidates as (
     select distinct
         a.normalized_name,
         b.normalized_name as pair_name,
@@ -249,6 +255,58 @@ merge_pairs as (
     inner join merge_records as ra on ra.normalized_name = a.normalized_name
     inner join merge_records as rb on rb.normalized_name = b.normalized_name
     where jarowinkler_similarity(a.normalized_name, b.normalized_name) >= 95
+),
+
+-- 1 (candidate pair, side, word, word of the other name): small cross product, one reading of merge_candidates
+merge_pair_words as (
+    select
+        c.normalized_name,
+        c.pair_name,
+        c.merge_rank,
+        c.pair_rank,
+        n.index as side,
+        w.value::string as word,
+        replace(iff(n.index = 0, c.pair_name, c.normalized_name), ' ', '') as other_name_no_space,
+        o.value::string as other_word
+    from merge_candidates as c,
+        lateral flatten(input => array_construct(c.normalized_name, c.pair_name)) as n,
+        lateral split_to_table(n.value::string, ' ') as w,
+        lateral split_to_table(iff(n.index = 0, c.pair_name, c.normalized_name), ' ') as o
+),
+
+-- words a name has and the other lacks: no word of the other name within Jaro-Winkler 85 (typo), not part of it
+-- once spaces are removed (10X GENOMICS ~ 10XGENOMICS), numbers ignored (SEAO suffixes 1, 2, 08)
+merge_words as (
+    select
+        normalized_name,
+        pair_name,
+        merge_rank,
+        pair_rank,
+        side,
+        word,
+        max(jarowinkler_similarity(word, other_word)) < 85
+        and not regexp_like(word, '[0-9]+')
+        and position(word in any_value(other_name_no_space)) = 0 as is_unmatched
+    from merge_pair_words
+    group by all
+),
+
+-- kept pairs. Rejected: each name has a word of 4+ letters the other lacks (another unit: VILLE DE MONTREAL
+-- SERVICE DES FINANCES / SERVICE DE POLICE), or one name only adds a country (subsidiary: X / X CANADA, X USA),
+-- unless it follows DE, DU, DES, OF (ASSOCIATION ... DU CANADA)
+merge_pairs as (
+    select normalized_name, pair_name, merge_rank, pair_rank
+    from merge_words
+    group by normalized_name, pair_name, merge_rank, pair_rank
+    having not (
+        (count_if(is_unmatched and side = 0 and length(word) >= 4) > 0
+            and count_if(is_unmatched and side = 1 and length(word) >= 4) > 0)
+        or count_if(
+            is_unmatched
+            and word in ('CANADA', 'USA', 'US', 'AMERICA', 'AMERICAS', 'INTERNATIONAL', 'INTL')
+            and not regexp_like(' ' || iff(side = 0, normalized_name, pair_name) || ' ', '.* (DE|DU|DES|OF|OF THE) ' || word || ' .*')
+        ) > 0
+    )
 ),
 
 merge_hubs as (

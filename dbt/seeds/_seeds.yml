@@ -22,3 +22,9 @@ seeds:
       - name: source
         description: "Why the mapping holds (REQ names, SEAO names)."
         data_tests: [not_null]
+
+  - name: person_first_names
+    description: "Common first names (French and English), upper case without accents (3.2e fix). Completes the first names read from \"LASTNAME, FIRSTNAME\" SEAO supplier names, to detect persons, never merged by name_merge. Read by int_organisation__name_matches."
+    columns:
+      - name: first_name
+        data_tests: [unique, not_null]
