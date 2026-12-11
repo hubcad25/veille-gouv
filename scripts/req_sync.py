@@ -14,9 +14,9 @@ With --output, writes `loaded=true|false` for GitHub Actions (true only when a n
 """
 
 import argparse
-import shutil
+import subprocess
 import tempfile
-import urllib.request
+import zipfile
 from pathlib import Path
 
 import req_load
@@ -36,9 +36,12 @@ def last_loaded_modified():
 
 
 def download(dst):
-    req = urllib.request.Request(ZIP_URL, headers={"User-Agent": USER_AGENT})
-    with urllib.request.urlopen(req, timeout=300) as r, open(dst, "wb") as out:
-        shutil.copyfileobj(r, out, length=1 << 20)
+    """curl, not urllib: the server can close the connection mid-file (urllib then returned 15 MB of 541
+    without error); curl fails on a short body and resumes (-C -) on retry."""
+    subprocess.run(["curl", "-sSf", "--retry", "5", "--retry-all-errors", "--retry-delay", "30", "-C", "-",
+                    "-A", USER_AGENT, "-o", str(dst), ZIP_URL], check=True, timeout=3600)
+    if not zipfile.is_zipfile(dst):
+        raise RuntimeError(f"not a ZIP ({dst.stat().st_size} bytes)")
     print(f"downloaded {dst.stat().st_size / 1e6:.0f} MB", flush=True)
 
 
