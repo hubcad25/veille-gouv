@@ -16,7 +16,6 @@ import argparse
 import gzip
 import hashlib
 import json
-import shutil
 import sys
 import tempfile
 import urllib.request
@@ -57,15 +56,24 @@ def snapshot_date(zf):
 
 
 def compress(zf, name, dst):
-    """Stream one CSV to gzip; returns (header columns, header MD5, data row count)."""
-    with zf.open(name) as src, gzip.open(dst, "wb", compresslevel=6) as out:
-        header = src.readline()
-        out.write(header)
-        shutil.copyfileobj(src, out, length=1 << 20)
+    """Stream one CSV to gzip; returns (header columns, header MD5, data row count, sections).
+
+    The ZIP of 2026-12-10 held two extracts per CSV, one after the other (2026-12-01, then 2026-12-09),
+    the header repeated between them. Only the rows after the last header (latest extract) are kept.
+    """
     with zf.open(name) as src:
-        rows = sum(1 for _ in src) - 1  # verified: no quoted newlines in these files
-    text = header.decode("utf-8-sig").strip()
-    return text.split(","), hashlib.md5(text.encode()).hexdigest(), rows
+        header = src.readline()
+        key = header.decode("utf-8-sig").strip()
+        repeats = [i for i, line in enumerate(src, 1) if line.decode("utf-8-sig").strip() == key]
+    skip = repeats[-1] if repeats else 0  # data lines before the last header
+    rows = 0
+    with zf.open(name) as src, gzip.open(dst, "wb", compresslevel=6) as out:
+        out.write(src.readline())
+        for i, line in enumerate(src, 1):  # verified: no quoted newlines in these files
+            if i > skip:
+                out.write(line)
+                rows += 1
+    return key.split(","), hashlib.md5(key.encode()).hexdigest(), rows, len(repeats) + 1
 
 
 def table_columns(cur, table):
@@ -115,7 +123,7 @@ def load(zip_path, modified=None):
     with tempfile.TemporaryDirectory() as tmp:
         for name, table in TABLES.items():
             gz = Path(tmp) / f"{name}.gz"
-            header, schema_hash, rows = compress(zf, name, gz)
+            header, schema_hash, rows, sections = compress(zf, name, gz)
             expected = table_columns(cur, table)
             if header != expected:  # source format changed: stop before loading anything
                 msg = f"{name} header {header} != {table} columns {expected}"
@@ -123,7 +131,8 @@ def load(zip_path, modified=None):
                 raise SystemExit(msg)
             cur.execute(f"PUT 'file://{gz}' '{STAGE}/{stage_dir}/' AUTO_COMPRESS = FALSE OVERWRITE = TRUE")
             files[name] = (table, header, schema_hash, rows, f"{stage_dir}/{gz.name}")
-            print(f"staged {gz.name}: {rows} rows", flush=True)
+            print(f"staged {gz.name}: {rows} rows" + (f" (last of {sections} extracts)" if sections > 1 else ""),
+                  flush=True)
 
     try:
         cur.execute("BEGIN")

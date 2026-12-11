@@ -1,5 +1,5 @@
 -- 1.4 Ingestion log: one row per loaded file, all sources
--- status: OK | SKIPPED (already loaded) | ERROR
+-- status: OK | SKIPPED (already loaded) | ERROR | PURGED (was OK; rows deleted from RAW to reload, see message)
 -- schema_hash: MD5 of the file's unique JSON paths; changes when the source format changes
 -- Timestamps are stored in UTC (*_utc columns, written with SYSDATE()); display in local time with
 -- CONVERT_TIMEZONE('UTC', 'America/Toronto', loaded_at_utc)
