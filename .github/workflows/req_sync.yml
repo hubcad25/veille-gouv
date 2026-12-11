@@ -1,0 +1,89 @@
+# REQ sync. Daily: if Données Québec shows a newer ZIP than the last REQ load, download it (scripted,
+# identified User-Agent) and load one snapshot; the Registraire publishes about twice a month, so the
+# ZIP is fetched at most that often. After a load: checks, close the "REQ en retard" issue, dbt build.
+name: REQ sync
+
+on:
+  schedule:
+    - cron: "30 12 * * *"  # 7h30/8h30 Montréal, before REQ monitor
+  workflow_dispatch:
+    inputs:
+      force:
+        description: "Download and load even if no newer ZIP is published"
+        type: boolean
+        default: false
+      simulate_failure:
+        description: "Fail the checks on purpose (tests the pipeline alert)"
+        type: boolean
+        default: false
+
+permissions:
+  actions: write
+  contents: read
+  issues: write
+
+concurrency:
+  group: req-sync
+
+jobs:
+  sync:
+    runs-on: ubuntu-latest
+    environment: snowflake
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+      - name: Run start
+        id: start
+        run: echo "since=$(date -u +%Y-%m-%dT%H:%M:%S)" >> "$GITHUB_OUTPUT"
+      - name: Write Snowflake key
+        run: |
+          install -m 600 /dev/null "$RUNNER_TEMP/loader_rsa_key.p8"
+          printf '%s\n' "$SNOWFLAKE_PRIVATE_KEY" > "$RUNNER_TEMP/loader_rsa_key.p8"
+        env:
+          SNOWFLAKE_PRIVATE_KEY: ${{ secrets.SNOWFLAKE_PRIVATE_KEY }}
+      - name: Sync
+        id: sync
+        run: uv run scripts/req_sync.py --output "$GITHUB_OUTPUT" ${FORCE:+--force}
+        env:
+          FORCE: ${{ inputs.force && '1' || '' }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      - name: Checks
+        if: ${{ !cancelled() && (steps.sync.outputs.loaded == 'true' || inputs.simulate_failure) }}
+        shell: bash
+        run: uv run scripts/ingestion_checks.py --source REQ --since "${{ steps.start.outputs.since }}" ${SIMULATE:+--simulate-failure} | tee "$RUNNER_TEMP/checks.txt"
+        env:
+          SIMULATE: ${{ inputs.simulate_failure && '1' || '' }}
+          SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
+      - name: Close "REQ en retard" issue
+        if: steps.sync.outputs.loaded == 'true'
+        run: |
+          gh issue list --label pipeline --state open --search 'in:title "REQ en retard"' --json number -q '.[].number' \
+            | xargs -r -I{} gh issue close {} -c "Snapshot REQ chargé par $RUN_URL"
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: dbt build
+        if: steps.sync.outputs.loaded == 'true'
+        run: gh workflow run dbt_build.yml
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+      # One open issue per workflow, labelled "pipeline": created on first failure, commented after
+      - name: Alert
+        if: failure()
+        run: |
+          title="Pipeline en échec : $GITHUB_WORKFLOW"
+          body="$(printf 'Run : %s\n\n```\n%s\n```' "$RUN_URL" "$(cat "$RUNNER_TEMP/checks.txt" 2>/dev/null || echo 'Sync failed before checks (download or load), see run log.')")"
+          gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
+          issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
+          if [ -n "$issue" ]; then
+            gh issue comment "$issue" --body "$body"
+          else
+            gh issue create --title "$title" --label pipeline --body "$body"
+          fi
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}

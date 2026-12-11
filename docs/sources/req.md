@@ -27,7 +27,7 @@ officiel** — pas via un fichier de masse réutilisable commercialement.
 | Historique | Le registre en ligne (Québec.ca) est à jour en temps quasi réel ; le jeu de données ouvertes, lui, ne l'est pas et n'a pas d'archives | [Vérifié, guide PDF] |
 | Personnes physiques | **Absentes du jeu de données** (noms, prénoms, adresses des administrateurs/fondés de pouvoir/personnes liées) — anonymisation explicite pour protection des renseignements personnels | [Vérifié, métadonnées CKAN `methodologie` + guide PDF] |
 | robots.txt du site transactionnel | `Disallow: /` sauf `Allow: /RQAnonymeGR/GR/` (le chemin de téléchargement des données ouvertes) | [Vérifié, `curl https://www.registreentreprises.gouv.qc.ca/robots.txt`] |
-| Téléchargement automatisé | Bloqué par Cloudflare (403, `Cf-Mitigated: challenge`) même sur le chemin autorisé par robots.txt — nécessite un vrai navigateur | [Vérifié par test direct] |
+| Téléchargement automatisé | Bloqué par Cloudflare (403, `Cf-Mitigated: challenge`) jusqu'au début de décembre 2026 ; **passe depuis le 2026-12-11** (poste et GitHub Actions, 200, `JeuDonnees.zip`) | [Vérifié par test direct] |
 | Conditions d'utilisation du site (recherche en ligne / scraping) | Depuis **mars 2016**, le Registraire a modifié ses conditions pour **interdire la compilation et la diffusion des données du Registre à des fins commerciales**. Un tribunal a confirmé la validité de cette clause contre OpenCorporates (qui a pu garder les données collectées *avant* 2016, mais pas continuer à récolter après) | [Vérifié via résumé secondaire de l'article BLG, « When is it legal to repurpose publicly available information for commercial purposes », 2019 — https://www.blg.com/fr/insights/2019/10/when-is-it-legal-to-repurpose-publicly-available-information-for-commercial-purposes ; **texte intégral des CGU non relu directement**] |
 
 **Implication directe pour veille-gouv** : la licence CC-BY-NC-SA du jeu de données ouvertes interdit
@@ -38,7 +38,7 @@ construction — **risque principal identifié**.
 
 ## 2 bis. Constaté au premier chargement (2026-12-04)
 
-Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer un vrai navigateur, bloque `curl`.
+Téléchargé dans Chrome sans vérification visible : Cloudflare laissait passer un vrai navigateur, bloquait `curl` (403). Depuis le 2026-12-11, `curl` passe aussi (voir 2 quinquies).
 
 | Fichier dans le ZIP | Taille | Lignes | Colonnes | Table RAW |
 |---|---|---|---|---|
@@ -94,6 +94,13 @@ Téléchargé dans Chrome sans vérification visible : Cloudflare laisse passer 
 - Besoin réel mesuré (RAW, juin–nov. 2026) : ~2 200 NEQ fournisseurs SEAO par semaine, dont 70 à 180 nouveaux et **0 à 5 absents du dernier ZIP**.
 - Plan (prévu, en attente de l'accès) : ZIP comme base, API par NEQ pour les seuls NEQ absents + ~20 NEQ témoins par exécution (ping et mesure de l'écart ZIP ↔ API). Détail des tables et des contrôles : `docs/architecture/README.md`, section REQ.
 - À demander à la rencontre : coût, limite d'appels, licence des réponses de l'API (le ZIP est en CC BY-NC-SA).
+
+## 2 quinquies. ZIP téléchargé par script, API abandonnée (2026-12-11)
+
+- Le Registraire (Diffusion massive) a demandé les dates et IP des blocages pour vérifier leur pare-feu (WAF). Nouvel essai : **plus de blocage**, depuis le poste (IP 198.16.248.96, 15 h 23 HNE) et depuis GitHub Actions (IP Azure 52.248.45.173, 15 h 27 HNE) : 200, `JeuDonnees.zip`, **541 Mo** (et non 270), en-tête `PK` vérifié. Cause du 403 antérieur inconnue (IP de centre de données, ou pare-feu assoupli). Réponse : `docs/courriel_req_2026-12-11.md`.
+- Engagement annoncé : au plus deux téléchargements par mois, chaque requête identifiée par `User-Agent: veille-gouv/1.0 (hubertcadieux@gmail.com)`.
+- Le skill `/req-update` (Chrome) est retiré : `req_sync.yml` télécharge et charge chaque nouvelle publication (voir `docs/architecture/README.md`, section REQ).
+- **API par NEQ abandonnée** : elle demande un certificat payant. Le ZIP seul suffit (0 à 5 NEQ fournisseurs absents par semaine, comblés au ZIP suivant).
 
 ## 3. Schéma détaillé (6 fichiers CSV, séparateur `,`, encodage UTF-8)
 

@@ -4,9 +4,9 @@
 # ///
 """REQ monitor: is a new REQ snapshot needed?
 
-REQ is reloaded on demand (see docs/sources/req.md): MARTS.SOURCE_HEALTH marks it LATE when more
-than 2 % of recent SEAO supplier NEQs are missing from the latest snapshot, or when the snapshot
-is older than 90 days. This script only reads that row; thresholds live in the view.
+REQ is loaded by req_sync.yml (see docs/sources/req.md): MARTS.SOURCE_HEALTH marks it LATE when
+more than 2 % of recent SEAO supplier NEQs are missing from the latest snapshot, or when the last
+publication loaded is older than 21 days (about twice a month expected). This script only reads that row; thresholds live in the view.
 
 Usage : uv run scripts/req_monitor.py [--simulate] [--output FILE]
 Prints the decision; with --output, writes `refresh=true|false` and the issue body for GitHub Actions.
@@ -39,7 +39,7 @@ def main():
     refresh = status == "LATE" or args.simulate
     run_url = os.environ.get("RUN_URL", "(exécution locale)")
     body = "\n".join([
-        "Un nouveau snapshot REQ est nécessaire." if not args.simulate else "**Test** (`simulate`) : alerte forcée.",
+        "Le REQ est en retard : aucun nouveau snapshot chargé." if not args.simulate else "**Test** (`simulate`) : alerte forcée.",
         "",
         f"- NEQ des fournisseurs SEAO récents absents du REQ : **{unknown_pct} %** (seuil : 2 %)",
         f"- Publication chargée il y a **{age} jours** (seuil : {alert_after} jours)",
@@ -47,7 +47,7 @@ def main():
         f"- Statut SOURCE_HEALTH : {status}",
         f"- Run : {run_url}",
         "",
-        "Lancer `/req-update` dans Claude Code ; le skill ferme cette issue.",
+        "Vérifier les exécutions de REQ sync (`req_sync.yml`), ou la lancer à la main avec `force` ; un chargement ferme cette issue.",
     ])
 
     print(f"REQ {status}: unknown_neq_pct={unknown_pct} %, snapshot {snapshot}, {age} days → "

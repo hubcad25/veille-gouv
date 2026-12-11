@@ -1,5 +1,5 @@
 # 2.6 dbt build (STAGING views + MARTS tables + tests) after each new load: automatically after a
-# successful SEAO sync, manually (workflow_dispatch) at the end of /req-update.
+# successful SEAO sync, and by req_sync.yml after a new REQ snapshot (workflow_dispatch).
 name: dbt build
 
 on:

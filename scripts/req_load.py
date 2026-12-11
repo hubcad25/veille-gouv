@@ -4,7 +4,7 @@
 # ///
 """1.5a REQ load: one open-data ZIP of the Registre des entreprises → 6 RAW.REQ_* tables (one snapshot).
 
-The ZIP is downloaded in a real browser (Cloudflare blocks scripts), see .claude/skills/req-update.
+The ZIP is downloaded by scripts/req_sync.py (GitHub Actions), which calls load(); this CLI loads a local ZIP.
 snapshot_date = date of the CSV entries inside the ZIP. A snapshot already loaded is skipped.
 The 6 COPY INTO and their 6 INGESTION_LOG rows commit together: all or nothing.
 
@@ -90,16 +90,11 @@ def log(cur, file_name, rows, status, schema_hash, message, modified):
     )
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.add_argument("zip", type=Path)
-    parser.add_argument("--source-modified", type=datetime.fromisoformat,
-                        help="publication date (UTC) of the ZIP; default: Données Québec API")
-    args = parser.parse_args()
-
-    zf = zipfile.ZipFile(args.zip)
+def load(zip_path, modified=None):
+    """Load one ZIP as a snapshot; returns "OK" or "SKIPPED" (snapshot already loaded)."""
+    zf = zipfile.ZipFile(zip_path)
     snap = snapshot_date(zf)
-    modified = args.source_modified or ckan_modified()
+    modified = modified or ckan_modified()
     stage_dir = f"req/{snap.isoformat()}"
     print(f"snapshot {snap} (published {modified})", flush=True)
 
@@ -113,7 +108,8 @@ def main():
     if cur.fetchone()[0]:
         log(cur, f"{stage_dir}/", 0, "SKIPPED", None, "Snapshot already loaded", modified)
         print(f"SKIPPED: snapshot {snap} already in INGESTION_LOG")
-        return
+        conn.close()
+        return "SKIPPED"
 
     files = {}
     with tempfile.TemporaryDirectory() as tmp:
@@ -158,6 +154,16 @@ def main():
     finally:
         cur.execute(f"ALTER STAGE {STAGE.lstrip('@')} REFRESH")  # directory table, shown in Snowsight
         conn.close()
+    return "OK"
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    parser.add_argument("zip", type=Path)
+    parser.add_argument("--source-modified", type=datetime.fromisoformat,
+                        help="publication date (UTC) of the ZIP; default: Données Québec API")
+    args = parser.parse_args()
+    load(args.zip, args.source_modified)
 
 
 if __name__ == "__main__":

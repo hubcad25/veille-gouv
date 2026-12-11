@@ -1,8 +1,9 @@
 -- 1.9 SOURCE_HEALTH: one row per source, health of its ingestion (read from RAW.INGESTION_LOG)
 -- Expected cadence is defined here only; scripts/ingestion_checks.py reads it from this view.
 -- A "load" is one file (SEAO) or one snapshot of several files (REQ: req/<date>/, 6 CSV).
--- REQ is reloaded on demand: LATE when the snapshot is older than alert_after_days OR when more
--- than 2 % of recent SEAO supplier NEQs are missing from it (unknown_neq_pct, 1.5a).
+-- REQ is loaded by req_sync.yml when Données Québec shows a newer ZIP (about twice a month): LATE when
+-- the publication loaded is older than alert_after_days OR when more than 2 % of recent SEAO supplier
+-- NEQs are missing from it (unknown_neq_pct, 1.5a). Cadence was (30, 90) while the ZIP was fetched by hand.
 -- CLQ (Carrefour Lobby): daily snapshot clq/<date>/ (several files). Its cadence row is commented
 -- out until the API is authorized (otherwise CLQ shows LATE forever); simulated loads use
 -- source = CLQ_SIM, deliberately absent from the cadence list. Activation: docs/sources/lobby.md.
@@ -14,7 +15,7 @@ USE WAREHOUSE VEILLE_GOUV_WH;
 
 CREATE OR REPLACE VIEW VEILLE_GOUV.MARTS.SOURCE_HEALTH AS
 WITH cadence (source, expected_days, alert_after_days) AS (
-  SELECT * FROM VALUES ('SEAO', 7, 10), ('REQ', 30, 90), ('DBT', 7, 10)
+  SELECT * FROM VALUES ('SEAO', 7, 10), ('REQ', 15, 21), ('DBT', 7, 10)
   -- , ('CLQ', 1, 3)  -- activate once the Carrefour Lobby API is authorized
 ),
 loads AS (

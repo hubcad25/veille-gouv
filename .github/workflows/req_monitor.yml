@@ -1,6 +1,6 @@
-# Daily REQ monitor. REQ is reloaded on demand (Cloudflare blocks scripted downloads): when
-# MARTS.SOURCE_HEALTH marks REQ as LATE (unknown SEAO NEQs > 2 % or snapshot > 90 days), open an
-# issue asking to run /req-update, or comment on the open one. Nothing happens when REQ is OK.
+# Daily REQ monitor. REQ is loaded by req_sync.yml; when MARTS.SOURCE_HEALTH marks REQ as LATE
+# (unknown SEAO NEQs > 2 % or publication loaded > 21 days ago), open an issue, or comment on the
+# open one. req_sync.yml closes it after a load. Nothing happens when REQ is OK.
 name: REQ monitor
 
 on:
@@ -41,11 +41,11 @@ jobs:
           SIMULATE: ${{ inputs.simulate && '1' || '' }}
           SNOWFLAKE_PRIVATE_KEY_FILE: ${{ runner.temp }}/loader_rsa_key.p8
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
-      # One open issue at a time; /req-update closes it (searches "REQ in:title", label pipeline)
+      # One open issue at a time; req_sync.yml closes it after a load
       - name: Open or update issue
         if: steps.check.outputs.refresh == 'true'
         run: |
-          title="REQ à jour : lancer /req-update"
+          title="REQ en retard : vérifier REQ sync"
           gh label create pipeline --color B60205 --description "Ingestion or transformation failure" 2>/dev/null || true
           issue="$(gh issue list --label pipeline --state open --search "in:title \"$title\"" --json number -q '.[0].number')"
           if [ -n "$issue" ]; then
